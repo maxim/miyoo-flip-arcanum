@@ -1,0 +1,122 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:20 -0500
+Subject: [PATCH] Quote the fatigue actually charged for spells
+
+The AI and spell descriptions rounded odd costs down and applied the
+dwarf multiplier too early. Use the existing charge calculation for
+the quote, with a fallback when spell data is absent.
+
+Adapted the rounding correction and shared-cost approach to this
+engine's existing helper.
+
+Adapted under the Sustainable Use License 1.0:
+Christophe Domergue
+https://github.com/adraenor/arcanum-modern/commit/ea328ece
+Christophe Domergue
+https://github.com/adraenor/arcanum-modern/commit/c689dc8e
+
+Co-authored-by: Christophe Domergue <domergue.christophe@gmail.com>
+
+diff --git a/src/game/magictech.c b/src/game/magictech.c
+index 7d1e095c67680b4799823885bfd7c9bcbb6b79b3..8723e513baf52749d7ceac5afe8944ba2151de7e 100644
+--- a/src/game/magictech.c
++++ b/src/game/magictech.c
+@@ -2287,7 +2287,7 @@ int magictech_spell_fatigue_cost(int64_t obj, int magictech)
+ {
+     int cost;
+ 
+-    cost = magictech_spells[magictech].cost;
++    cost = magictech_spells != NULL ? magictech_spells[magictech].cost : 1;
+     if (magictech >= 0 && magictech < MT_80
+         && spell_mastery_get(obj) == COLLEGE_FROM_SPELL(magictech)) {
+         // FIX (porting bug #114): half, rounded up on the ORIGINAL cost's
+diff --git a/src/game/spell.c b/src/game/spell.c
+index b9d5471958d33b86b6bb510af47e0339fa3b33e6..6d051fd915b811870b65492efbcf629495c5e705 100755
+--- a/src/game/spell.c
++++ b/src/game/spell.c
+@@ -358,21 +358,8 @@ int spell_cost(int spell)
+  */
+ int spell_cast_cost(int spell, int64_t obj)
+ {
+-    int cost;
+-
+-    cost = magictech_get_cost(spell);
+-
+-    // Double cost for dwarves.
+-    if (stat_level_get(obj, STAT_RACE) == RACE_DWARF) {
+-        cost *= 2;
+-    }
+-
+-    // Halve cost if critter has mastered the spell's college.
+-    if (spell_mastery_get(obj) == COLLEGE_FROM_SPELL(spell)) {
+-        cost /= 2;
+-    }
+-
+-    return cost;
++    // Quote the actual charge, including mastery before the dwarf multiplier.
++    return magictech_spell_fatigue_cost(obj, spell);
+ }
+ 
+ /**
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 6b5b90d2699f7cd17c81a489d2bc25e62e7486b0..e9430c8b859bb8c7e1532276da318861f4bf0ee2 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -844,7 +844,7 @@ set(MAGICTECH_TEST_STATICS
+ )
+ set(MAGICTECH_TEST_OBJ "${CMAKE_CURRENT_BINARY_DIR}/magictech_test_globalized.o")
+ set(_magictech_test_globalize_args "")
+-foreach(sym ${MAGICTECH_TEST_STATICS})
++foreach(sym ${MAGICTECH_TEST_STATICS} magictech_initialized)
+     list(APPEND _magictech_test_globalize_args "--globalize-symbol=${sym}")
+ endforeach()
+ 
+@@ -858,7 +858,7 @@ add_custom_command(
+     COMMAND "${CMAKE_COMMAND}"
+         "-DOBJ=${MAGICTECH_TEST_OBJ}"
+         "-DSYMS=${MAGICTECH_TEST_STATICS}"
+-        "-DDATA_SYMS="
++        "-DDATA_SYMS=magictech_initialized"
+         "-DNM=${CMAKE_NM}"
+         -P "${CMAKE_CURRENT_SOURCE_DIR}/verify_globalized.cmake"
+     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/magictechtestobj"
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index a6fd56c010d9d44c25a8e41694a4093c778fbff7..e0b5af96a9266e8e10dd551abef5aef4fc44c19c 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -359,8 +359,34 @@ TEST(the_party_stops_before_a_known_trap_even_on_a_fallback_path)
+     location_limits_set(x, y);
+ }
+ 
++extern bool magictech_initialized;
++
++TEST(mastery_quotes_the_fatigue_that_the_spell_charges)
++{
++    int64_t pc = living(OBJ_TYPE_PC);
++    MagicTechInfo* saved = magictech_spells;
++    bool initialized = magictech_initialized;
++    MagicTechInfo table[2] = { 0 };
++    magictech_spells = table;
++    magictech_initialized = true;
++    obj_arrayfield_uint32_set(pc, OBJ_F_CRITTER_SPELL_TECH_IDX, SPELL_MASTERY_IDX, 0);
++    for (int dwarf = 0; dwarf <= 1; dwarf++) {
++        stat_base_set(pc, STAT_RACE, dwarf ? RACE_DWARF : RACE_HUMAN);
++        for (int cost = 1; cost <= 10; cost++) {
++            table[1].cost = cost;
++            int expected = ((cost + 1) / 2) * (dwarf ? 2 : 1);
++            CHECK_INT(magictech_spell_fatigue_cost(pc, 1), expected);
++            CHECK_INT(spell_cast_cost(1, pc), expected);
++        }
++    }
++    magictech_initialized = initialized;
++    magictech_spells = saved;
++    obj_harness_destroy(pc);
++}
++
+ void test_imports_suite(void)
+ {
++    RUN(mastery_quotes_the_fatigue_that_the_spell_charges);
+     RUN(the_party_stops_before_a_known_trap_even_on_a_fallback_path);
+     RUN(a_separated_follower_is_hidden_until_its_map_returns);
+     RUN(dismissing_a_stale_familiar_keeps_the_last_companion);

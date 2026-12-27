@@ -1,0 +1,21 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/tests/test_trade.c b/tests/test_trade.c
+index 9da25fc3f0a958cd28c12a48c49c454d9b7eff9b..698db6aeef3a43ecf5a34adb478a16727c11dc46 100644
+--- a/tests/test_trade.c
++++ b/tests/test_trade.c
+@@ -35,6 +35,12 @@ static void mark_as_carried(int64_t item_obj)
+ // The things of these tests lie nowhere, so there's nothing to take them from.
+ static bool without_world;
+ 
++// The pack tests also need these wrappers: their items have no map or art.
++void test_trade_without_world(bool active)
++{
++    without_world = active;
++}
++
+ void __real_object_pickup(int64_t obj, int64_t parent_obj);
+ void __wrap_object_pickup(int64_t obj, int64_t parent_obj)
+ {

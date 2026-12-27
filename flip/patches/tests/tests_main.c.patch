@@ -1,0 +1,28 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/tests/tests_main.c b/tests/tests_main.c
+index c02dccd36d282463e8fd3a240302a415532832e7..40f120b9723f0b5f5dc750d6a34526f6bb1a00ba 100644
+--- a/tests/tests_main.c
++++ b/tests/tests_main.c
+@@ -84,7 +84,9 @@ void test_debug_suite(void);
+ void test_draw_suite(void);
+ void test_kb_suite(void);
+ void test_window_suite(void);
++void test_flip_suite(void); // Flip:
+ #if ARCANUM_TESTS_GNU_LINK
++void test_flip_deals_suite(void); // Flip:
+ void test_video_suite(void);
+ void test_quantity_prompt_suite(void);
+ #endif
+@@ -221,7 +223,9 @@ int main(void)
+     test_draw_suite();
+     test_kb_suite();
+     test_window_suite();
++    test_flip_suite(); // Flip:
+ #if ARCANUM_TESTS_GNU_LINK
++    test_flip_deals_suite(); // Flip:
+     test_video_suite();
+     test_quantity_prompt_suite();
+ #endif

@@ -1,0 +1,17 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/timeevent.h b/src/game/timeevent.h
+index 5740add2ab85f8983fd8b0efce9117b2a9499047..39ace8d2264184c0656852429b25880b4e29ca64 100755
+--- a/src/game/timeevent.h
++++ b/src/game/timeevent.h
+@@ -108,6 +108,8 @@ typedef struct TimeEventFuncs {
+ } TimeEventFuncs;
+ 
+ DateTime timeevent_current_datetime(void);
++DateTime timeevent_current_anim_datetime(void); // Flip:
++bool timeevent_add_delay_base_at_once(TimeEvent* timeevent, DateTime* delay, DateTime* base, DateTime* at); // Flip:
+ DateTime timeevent_game_time_elapsed(DateTime* other);
+ int timeevent_game_seconds_get(void);
+ int timeevent_elapsed_game_seconds(unsigned int milliseconds);

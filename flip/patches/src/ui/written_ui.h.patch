@@ -1,0 +1,21 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/written_ui.h b/src/ui/written_ui.h
+index 85d4068576e7b6a7f24a20ed10f681672925920f..62f922e75a737c219ac8449603a4e154c9171e8d 100755
+--- a/src/ui/written_ui.h
++++ b/src/ui/written_ui.h
+@@ -11,4 +11,12 @@ void written_ui_start_type(WrittenType written_type, int num);
+ void written_ui_close(void);
+ void written_ui_newspaper_headline(int num, char* str);
+ 
++// Flip: for the reader in flip/reading.c.
++bool written_ui_has_text(void);
++WrittenType written_ui_type_get(void);
++int written_ui_num_get(void);
++const char* written_ui_newspaper_name(void);
++bool written_ui_paragraph(int index, const char** text, bool* centered);
++bool written_ui_filler_article(int index, const char** text);
++
+ #endif /* ARCANUM_UI_WRITTEN_UI_H_ */

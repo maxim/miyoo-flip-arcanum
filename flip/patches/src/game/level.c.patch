@@ -1,0 +1,52 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/level.c b/src/game/level.c
+index 38bf0b9962dcfa9f2593e296bafdcddd2c0f8ad7..0a0b9627662007c6dcc9b6f78bb91a8236a2ed81 100755
+--- a/src/game/level.c
++++ b/src/game/level.c
+@@ -1282,3 +1282,43 @@ void record_attribute_change(const char* str, int score)
+         auto_level_log_size++;
+     }
+ }
++
++// Flip: which of these words it is, or -1.
++static int find_word(const char* const* words, int count, const char* word)
++{
++    int index;
++
++    for (index = 0; index < count; index++) {
++        if (tig_strcasecmp(words[index], word) == 0) {
++            return index;
++        }
++    }
++
++    return -1;
++}
++
++const char* auto_level_word_name(const char* word)
++{
++    int index;
++
++    if ((index = find_word(level_scheme_stats, LEVEL_SCHEME_STATS_MAX, word)) != -1) {
++        return stat_name(index);
++    }
++    if ((index = find_word(level_scheme_basic_skills, LEVEL_SCHEME_BASIC_SKILLS_MAX, word)) != -1) {
++        return basic_skill_name(index);
++    }
++    if ((index = find_word(level_scheme_tech_skills, LEVEL_SCHEME_TECH_SKILLS_MAX, word)) != -1) {
++        return tech_skill_name(index);
++    }
++    if ((index = find_word(level_scheme_spells, LEVEL_SCHEME_SPELLS_MAX, word)) != -1) {
++        return spell_college_name(index);
++    }
++    if ((index = find_word(level_scheme_tech, LEVEL_SCHEME_TECH_MAX, word)) != -1) {
++        return tech_discipline_name_get(index);
++    }
++    if ((index = find_word(level_scheme_misc, LEVEL_SCHEME_MISC_MAX, word)) != -1) {
++        return index == 0 ? "Health" : "Fatigue";
++    }
++
++    return NULL;
++}

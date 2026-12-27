@@ -1,0 +1,37 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/area.c b/src/game/area.c
+index 1667b513787e7faebb5250a6e914fb80f9bd71d2..a6a32b3608cc539d65dbcdc7f5e8ab363d3dcc12 100755
+--- a/src/game/area.c
++++ b/src/game/area.c
+@@ -2,6 +2,7 @@
+ 
+ #include <string.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/location.h"
+ #include "game/map.h"
+ #include "game/mes.h"
+@@ -519,6 +520,12 @@ int64_t area_get_location(int area)
+         : 0;
+ }
+ 
++// Flip: treat an area with no map location as unnamed.
++bool area_is_unnamed(int area)
++{
++    return area_get_location(area) == 0;
++}
++
+ /**
+  * Retrieves the world map label offsets for a specific area.
+  *
+@@ -586,6 +593,7 @@ bool area_set_known(int64_t pc_obj, int area)
+         area_flags[area] |= AREA_KNOWN;
+         area_last_known_area = area;
+         ui_toggle_primary_button(UI_PRIMARY_BUTTON_WORLDMAP, true);
++        flip_news_place(area); // Flip:
+         return true;
+     }
+ 

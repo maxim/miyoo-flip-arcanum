@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:23 -0500
+Subject: [PATCH] Preserve settings when writing fails
+
+A full disk could leave an empty configuration marked as saved.
+Write a sibling file first and check for errors through close. On
+Linux also sync it before replacing the old file. Keep the dirty
+flag on failure so the next save retries.
+
+diff --git a/src/game/settings.c b/src/game/settings.c
+index 7c9fbd85ac6435f0f2bfb1843540d586c033d308..95ff7542abf95f74dc4b37daf16a01bacffa6731 100755
+--- a/src/game/settings.c
++++ b/src/game/settings.c
+@@ -4,6 +4,10 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++#ifdef __linux__
++#include <unistd.h>
++#endif
++
+ #include "game/obj_private.h"
+ 
+ static SettingsEntry* settings_find(Settings* settings, const char* key);
+@@ -93,6 +97,37 @@ void settings_load(Settings* settings)
+     fclose(stream);
+ }
+ 
++static bool settings_write(const Settings* settings, const char* path)
++{
++    const SettingsEntry* curr;
++    FILE* stream = fopen(path, "wt");
++    bool ok = true;
++
++    if (stream == NULL) {
++        return false;
++    }
++
++    for (curr = settings->entries; curr != NULL; curr = curr->next) {
++        if (fprintf(stream, "%s=%s\n", curr->key, curr->value) < 0) {
++            ok = false;
++        }
++    }
++
++    if (fflush(stream) != 0) {
++        ok = false;
++    }
++#ifdef __linux__
++    if (fsync(fileno(stream)) != 0) {
++        ok = false;
++    }
++#endif
++    if (fclose(stream) != 0) {
++        ok = false;
++    }
++
++    return ok;
++}
++
+ /**
+  * Saves settings to the associated file.
+  *
+@@ -100,8 +135,7 @@ void settings_load(Settings* settings)
+  */
+ void settings_save(Settings* settings)
+ {
+-    FILE* stream;
+-    SettingsEntry* curr;
++    char path[TIG_MAX_PATH];
+ 
+     // Ensure there is something worth saving.
+     if (settings->entries == NULL) {
+@@ -113,20 +147,17 @@ void settings_save(Settings* settings)
+         return;
+     }
+ 
+-    stream = fopen(settings->path, "wt");
+-    if (stream == NULL) {
+-        // Something's wrong, this should not normally happen.
++    // Keep the last good settings until the new file closes successfully.
++    // Leave the dirty flag set on failure so a later save can retry.
++    if (snprintf(path, sizeof(path), "%s.tmp", settings->path) >= (int)sizeof(path)) {
+         return;
+     }
+-
+-    curr = settings->entries;
+-    while (curr != NULL) {
+-        fprintf(stream, "%s=%s\n", curr->key, curr->value);
+-        curr = curr->next;
++    if (!settings_write(settings, path) || !SDL_RenamePath(path, settings->path)) {
++        tig_debug_printf("settings: couldn't write %s\n", settings->path);
++        remove(path);
++        return;
+     }
+ 
+-    fclose(stream);
+-
+     // FIX: Settings synchronized to disk, unset `SETTINGS_CHANGED`.
+     settings->flags &= ~SETTINGS_CHANGED;
+ }
+diff --git a/tests/test_settings.c b/tests/test_settings.c
+index 6b56c8effd3f69fcb55d9b5ab7208add8c58da48..06eb02503d54e13d1b2bea5e954d1f23d6a670df 100644
+--- a/tests/test_settings.c
++++ b/tests/test_settings.c
+@@ -13,6 +13,13 @@
+ #include "game/obj_id.h"
+ #include "game/settings.h"
+ 
++#include <stdio.h>
++#include <string.h>
++#include <sys/stat.h>
++#ifndef _WIN32
++#include <unistd.h>
++#endif
++
+ #include "test_harness.h"
+ 
+ static int settings_callback_count;
+@@ -121,8 +128,55 @@ TEST(objectid_view_round_trips)
+     settings_exit(&settings);
+ }
+ 
++#ifdef __linux__
++#define FILE_NAME "./arcanum_test_settings.cfg"
++
++static void check_file(const char* text)
++{
++    char buffer[100] = { 0 };
++    FILE* stream = fopen(FILE_NAME, "rt");
++
++    CHECK(stream != NULL);
++    if (stream != NULL) {
++        fread(buffer, 1, sizeof(buffer) - 1, stream);
++        fclose(stream);
++    }
++    CHECK_STR(buffer, text);
++}
++
++TEST(a_failed_write_leaves_the_old_file_and_is_tried_again)
++{
++    Settings settings = { 0 };
++
++    remove(FILE_NAME);
++    settings_init(&settings, FILE_NAME);
++    settings_set_value(&settings, "brightness", 5);
++    settings_save(&settings);
++    check_file("brightness=5\n");
++    CHECK((settings.flags & SETTINGS_CHANGED) == 0);
++    CHECK(access(FILE_NAME ".tmp", F_OK) != 0);
++
++    // As on a full card: it opens, but nothing fits.
++    settings_set_value(&settings, "brightness", 9);
++    CHECK_INT(symlink("/dev/full", FILE_NAME ".tmp"), 0);
++    settings_save(&settings);
++    check_file("brightness=5\n");
++    CHECK((settings.flags & SETTINGS_CHANGED) != 0);
++
++    settings_save(&settings);
++    check_file("brightness=9\n");
++    CHECK((settings.flags & SETTINGS_CHANGED) == 0);
++
++    settings_exit(&settings);
++    remove(FILE_NAME);
++}
++#endif
++
+ void test_settings_suite(void)
+ {
++#ifdef __linux__
++    RUN(a_failed_write_leaves_the_old_file_and_is_tried_again);
++#endif
+     RUN(registered_defaults_are_visible);
+     RUN(keys_are_case_insensitive);
+     RUN(integer_view_round_trips_positive_and_negative_values);

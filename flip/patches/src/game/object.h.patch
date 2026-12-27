@@ -1,0 +1,18 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/object.h b/src/game/object.h
+index 295b49c7fcf98469c031252cd93bef982c10a61e..faea907135ca216d93ed87cc718afbac26d901e7 100755
+--- a/src/game/object.h
++++ b/src/game/object.h
+@@ -116,6 +116,9 @@ void object_draw(GameDrawInfo* draw_info);
+ void object_hover_obj_set(int64_t obj);
+ int64_t object_hover_obj_get(void);
+ void object_hover_overlay_draw(GameDrawInfo* draw_info);
++void object_mark_rect(int64_t obj, TigRect* rect); // Flip:
++void object_mark_draw(GameDrawInfo* draw_info); // Flip:
++void object_shining_draw_all(GameDrawInfo* draw_info); // Flip:
+ void object_invalidate_rect(TigRect* rect);
+ void object_flush(void);
+ bool object_create(int64_t proto_obj, int64_t loc, int64_t* obj_ptr);

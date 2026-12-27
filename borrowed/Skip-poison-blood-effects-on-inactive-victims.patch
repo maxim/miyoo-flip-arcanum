@@ -1,0 +1,123 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:16 -0500
+Subject: [PATCH] Skip poison blood effects on inactive victims
+
+Poison could use unrelated damage data for a switched-off victim.
+Only check for blood when this tick filled in the combat context.
+Keep scheduling poison as before.
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/fc60676a
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+
+diff --git a/src/game/stat.c b/src/game/stat.c
+index 249fb3bd173d08db6c300276166d8df91fac0fa3..88cf2a45bffe36076e8febf3e63db06a800e8b24 100755
+--- a/src/game/stat.c
++++ b/src/game/stat.c
+@@ -1338,11 +1338,11 @@ bool stat_poison_timeevent_process(TimeEvent* timeevent)
+                     }
+                     stat_base_set(obj, STAT_POISON_LEVEL, poison);
+                 }
+-            }
+ 
+-            // Add blood splotch effect if applicable.
+-            if ((combat.dam_flags & CDF_HAVE_DAMAGE) != 0) {
+-                anim_play_blood_splotch_fx(combat.target_obj, BLOOD_SPLOTCH_TYPE_POISON, DAMAGE_TYPE_POISON, &combat);
++                // An OF_OFF victim has no damage context.
++                if ((combat.dam_flags & CDF_HAVE_DAMAGE) != 0) {
++                    anim_play_blood_splotch_fx(combat.target_obj, BLOOD_SPLOTCH_TYPE_POISON, DAMAGE_TYPE_POISON, &combat);
++                }
+             }
+ 
+             // Schedule next poison event.
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 21f4d5925aa90fdfeb78f8ec1f4f1cd6f1f616f6..82437744401317693857d49151d0478f9c185331 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1303,6 +1303,8 @@ target_link_options(arcanum-tests PRIVATE
+     "-Wl,--wrap=tile_art_id_at"
+     # test_compare_fixes: no slot dump from the null asserts (#388, #389).
+     "-Wl,--wrap=anim_stats"
++    "-Wl,--wrap=timeevent_add_delay"
++    "-Wl,--wrap=anim_play_blood_splotch_fx"
+ )
+ endif() # ARCANUM_TESTS_GNU_LINK
+ 
+diff --git a/tests/test_compare_fixes.c b/tests/test_compare_fixes.c
+index 8809b4772d6ac4f06694e0e807ded810fdee0eee..d0abcb5bbaa0bf7444609471c63d7036d403653b 100644
+--- a/tests/test_compare_fixes.c
++++ b/tests/test_compare_fixes.c
+@@ -51,6 +51,7 @@
+ //   which in CE only log. QA1 phase 3.
+ 
+ #include <string.h>
++#include "game/timeevent.h"
+ #include "tig/file.h"
+ #include "game/map.h"
+ #include <utime.h>
+@@ -785,8 +786,62 @@ TEST(map_cache_tracks_patches_and_loose_objects)
+     memset(&gamelib_mod_guid, 0, sizeof(gamelib_mod_guid));
+ }
+ 
++static bool testing_poison;
++static int blood_effects;
++static int poison_events;
++
++bool __real_timeevent_add_delay(TimeEvent* event, DateTime* delay);
++bool __wrap_timeevent_add_delay(TimeEvent* event, DateTime* delay)
++{
++    if (testing_poison && event->type == TIMEEVENT_TYPE_POISON) {
++        poison_events++;
++        return true;
++    }
++    return __real_timeevent_add_delay(event, delay);
++}
++
++void __real_anim_play_blood_splotch_fx(int64_t obj, int type, int damage, CombatContext* combat);
++void __wrap_anim_play_blood_splotch_fx(int64_t obj, int type, int damage, CombatContext* combat)
++{
++    if (testing_poison) {
++        blood_effects++;
++        return;
++    }
++    __real_anim_play_blood_splotch_fx(obj, type, damage, combat);
++}
++
++// Leave nonzero bytes where the damage context will go. A switched-off
++// victim doesn't get a damage roll, so those bytes must never be consulted.
++static __attribute__((noinline)) void dirty_stack(void)
++{
++    volatile unsigned char bytes[8192];
++    for (size_t i = 0; i < sizeof(bytes); i++) {
++        bytes[i] = 0xFF;
++    }
++}
++
++TEST(poison_reschedules_without_blood_on_a_switched_off_victim)
++{
++    int64_t obj = obj_harness_create_proto(OBJ_TYPE_NPC);
++    TimeEvent event = { 0 };
++    event.type = TIMEEVENT_TYPE_POISON;
++    event.params[1].object_value = obj;
++    obj_field_int32_set(obj, OBJ_F_FLAGS, OF_OFF);
++    obj_arrayfield_int32_set(obj, OBJ_F_CRITTER_STAT_BASE_IDX, STAT_POISON_LEVEL, 200);
++
++    testing_poison = true;
++    dirty_stack();
++    stat_poison_timeevent_process(&event);
++    testing_poison = false;
++
++    CHECK_INT(poison_events, 1);
++    CHECK_INT(blood_effects, 0);
++    obj_harness_destroy(obj);
++}
++
+ void test_compare_fixes_suite(void)
+ {
++    RUN(poison_reschedules_without_blood_on_a_switched_off_victim);
+     RUN(map_cache_tracks_patches_and_loose_objects);
+     RUN(recovered_destroyed_objects_do_not_keep_animations_alive);
+     RUN(a_locked_door_can_be_left_from_inside);

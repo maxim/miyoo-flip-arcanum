@@ -1,0 +1,18 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/dialog.h b/src/game/dialog.h
+index 503f623ea8eb41537d63416c793cbfe2d7121dc0..b661a2ed29320a4ccf204d4768a84ee7ec062e4a 100644
+--- a/src/game/dialog.h
++++ b/src/game/dialog.h
+@@ -137,4 +137,9 @@ void dialog_check(void);
+ void dialog_enable_numbers(void);
+ void dialog_speech_id_unpack(int speech_id, int* script_num_ptr, int* line_ptr);
+ 
++// Flip: for story.c. `action` is whether it's done or asked for, and `name` is
++// below zero for the other one's things.
++typedef void(DialogItemFunc)(int name, bool action);
++void dialog_visit_items(const char* path, DialogItemFunc* visit);
++
+ #endif /* ARCANUM_GAME_DIALOG_H_ */

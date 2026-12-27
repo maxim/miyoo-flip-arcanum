@@ -1,0 +1,29 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/bink_compat/CMakeLists.txt b/first_party/bink_compat/CMakeLists.txt
+index b6f3c02eddd0f5d1293a8ef76697c9daf6621493..93c1c717621f4e502d7154ff49931053246b0bce 100755
+--- a/first_party/bink_compat/CMakeLists.txt
++++ b/first_party/bink_compat/CMakeLists.txt
+@@ -1,9 +1,15 @@
+-add_library(bink_compat STATIC
+-    "include/bink_compat.h"
+-    "src/bink_compat.c"
+-)
+-
++add_library(bink_compat STATIC)
+ target_include_directories(bink_compat PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+ 
++# Flip: FFmpeg lives next to PortMaster SDL. Only the headers are needed here.
++if(ARCANUM_SDL3_DIR AND EXISTS "${ARCANUM_SDL3_DIR}/../ffmpeg/include/libavformat/avformat.h")
++    target_sources(bink_compat PRIVATE src/bink_compat_ffmpeg.c)
++    target_compile_definitions(bink_compat PUBLIC BINK_FFMPEG)
++    target_include_directories(bink_compat PRIVATE "${ARCANUM_SDL3_DIR}/../ffmpeg/include")
++    target_link_libraries(bink_compat PRIVATE SDL3::SDL3 ${CMAKE_DL_LIBS})
++else()
++    target_sources(bink_compat PRIVATE src/bink_compat.c)
++endif()
++
+ set(BINK_COMPAT_LIBRARY "bink_compat" PARENT_SCOPE)
+ set(BINK_COMPAT_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/include" PARENT_SCOPE)

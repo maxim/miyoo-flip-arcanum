@@ -1,0 +1,94 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/wmap_ui.h b/src/ui/wmap_ui.h
+index 83c60662debeafbf19611b4d3fad563d09a7edb3..2b6eedff9f7894d1cd49a3a7a8610ece1994d93d 100755
+--- a/src/ui/wmap_ui.h
++++ b/src/ui/wmap_ui.h
+@@ -23,4 +23,85 @@ bool wmap_ui_bkg_process_callback(TimeEvent* timeevent);
+ void wmap_ui_notify_sector_changed(int64_t pc_obj, int64_t sec);
+ void wmap_ui_get_current_location(int64_t* loc_ptr);
+ 
++// Flip: for the marker that the D-pad moves over the maps (flip/map.c). They
++// need the window to be open.
++//
++// "Spots" are positions on the map that's shown. "Picture" positions are where
++// that is in the game's 800x600 picture now.
++
++// In the order of WmapUiMode. The last one is all of the town in one picture,
++// which the original doesn't have.
++typedef enum WmapUiView {
++    WMAP_UI_VIEW_WORLD,
++    WMAP_UI_VIEW_CONTINENT,
++    WMAP_UI_VIEW_TOWN,
++    WMAP_UI_VIEW_WHOLE_TOWN,
++} WmapUiView;
++
++typedef struct WmapUiPlace {
++    int x;
++    int y;
++    const char* name;
++    const char* description; // may be NULL
++} WmapUiPlace;
++
++WmapUiView wmap_ui_view_get(void);
++void wmap_ui_view_set(WmapUiView view);
++bool wmap_ui_is_in_town(void);
++
++// By the water or the rocks, the game only has the map of the town.
++bool wmap_ui_is_land_blocked(void);
++
++// The picture of the whole town is put together from many, a few each time.
++// Returns false once it's complete.
++bool wmap_ui_whole_town_go_on(void);
++bool wmap_ui_whole_town_is_done(void);
++
++// Between the maps of a town and the tiles of the world. False if the tile isn't
++// on the map, or the player hasn't been near it yet.
++int64_t wmap_ui_spot_loc(int x, int y);
++bool wmap_ui_loc_spot(int64_t loc, int* x, int* y);
++
++// A spell asks where to go.
++bool wmap_ui_is_selecting(void);
++bool wmap_ui_is_travelling(void);
++
++// Whether the world can be travelled through from where the hero is: not from
++// within a town.
++bool wmap_ui_is_travel_possible(void);
++
++// Whether a map is the world outside, and not a cave or a cellar.
++bool wmap_ui_map_is_outside(int map);
++
++// Takes the wheel for scrolling off the map.
++void wmap_ui_uncover(void);
++TigRect wmap_ui_map_rect(void);
++void wmap_ui_spot_to_picture(int* x, int* y);
++void wmap_ui_picture_to_spot(int* x, int* y);
++
++// Keeps a spot on the map, and scrolls until it's well in sight.
++void wmap_ui_spot_clamp(int* x, int* y);
++void wmap_ui_spot_show(int x, int y);
++void wmap_ui_hero_spot(int* x, int* y);
++
++int wmap_ui_place_count(void);
++WmapUiPlace wmap_ui_place_get(int index);
++
++// The stops of the route.
++int wmap_ui_stop_count(void);
++int wmap_ui_stop_at(int x, int y); // or -1
++void wmap_ui_stop_get(int index, int* x, int* y);
++bool wmap_ui_stop_add(int x, int y);
++void wmap_ui_stop_remove(int index);
++
++// Whether one can travel from a sector to a spot on the world map. The window
++// doesn't have to be open.
++bool wmap_ui_is_way(int64_t from_sector, int x, int y);
++
++// Goes along the route, or stops on the way.
++void wmap_ui_travel(void);
++
++// What a click there would do: picks a destination for the spell.
++void wmap_ui_spot_choose(int x, int y);
++
+ #endif /* ARCANUM_UI_WMAP_UI_H_ */

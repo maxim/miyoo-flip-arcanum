@@ -1,0 +1,56 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/timeevent.c b/src/game/timeevent.c
+index eeae74560ae757a70f6aa56136e30b35025c8bca..2ac0ea8417e7e1f05b77dc94695606e7f415e664 100755
+--- a/src/game/timeevent.c
++++ b/src/game/timeevent.c
+@@ -2,6 +2,7 @@
+ 
+ #include <stdio.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/combat.h"
+@@ -212,6 +213,12 @@ DateTime timeevent_current_datetime(void)
+     return timeevent_game_time;
+ }
+ 
++// Flip: the clock that steps and blows go by.
++DateTime timeevent_current_anim_datetime(void)
++{
++    return timeevent_anim_time;
++}
++
+ // Returns timeevent_game_time - *other. The original returns days in eax and
+ // milliseconds in edx (0x45A7D0-0x45A7EA); CE returns the same two fields in
+ // the same order through the small-struct return.
+@@ -878,6 +885,7 @@ void timeevent_ping(tig_timestamp_t timestamp)
+     TimeEventNode offending_node_candidate;
+ 
+     delta = tig_timer_between(timeevent_last_ping_timestamp, timestamp);
++    if (flip_place_finishing_turn()) delta = 16; // Flip: one ordinary frame without the wait for the screen
+     if (delta < 5) {
+         return;
+     }
+@@ -1138,6 +1146,18 @@ bool timeevent_add_delay_base(TimeEvent* timeevent, DateTime* delay, DateTime* b
+     return timeevent_add_delay_base_at(timeevent, delay, base, NULL);
+ }
+ 
++// Flip: also happens in this frame, if it's due by now.
++bool timeevent_add_delay_base_at_once(TimeEvent* timeevent, DateTime* delay, DateTime* base, DateTime* at)
++{
++    bool rc;
++
++    timeevent_adding_immediate = true;
++    rc = timeevent_add_delay_base_at(timeevent, delay, base, at);
++    timeevent_adding_immediate = false;
++
++    return rc;
++}
++
+ // 0x45B8C0
+ bool timeevent_add_base_at_func(TimeEvent* timeevent, DateTime* base, DateTime* at)
+ {

@@ -1,0 +1,16 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/spell_ui.h b/src/ui/spell_ui.h
+index e3fe32d0984d74c799893c2b0abd6644c3ae66d7..7af98722aab813151cf6b9bc13f35fc2cb1ba3d1 100755
+--- a/src/ui/spell_ui.h
++++ b/src/ui/spell_ui.h
+@@ -28,6 +28,7 @@ void spell_ui_maintain_click(int slot);
+ void spell_ui_maintain_hover(int slot);
+ void spell_ui_maintain_refresh(void);
+ bool spell_ui_maintain_has(int slot);
++int spell_ui_maintain_spell(int slot); // Flip:
+ void spell_ui_add(int64_t obj, int spell);
+ void spell_ui_remove(int64_t obj, int spell);
+ 

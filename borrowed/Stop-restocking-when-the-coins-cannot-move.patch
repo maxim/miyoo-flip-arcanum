@@ -1,0 +1,112 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:22 -0500
+Subject: [PATCH] Stop restocking when the coins cannot move
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A merchant who cannot accept a stack would try to collect the
+same coins forever. Stop on failure or an empty stack.
+
+Local follow-up to Christophe Domergue’s payment investigation
+in Renaissance (Sustainable Use License 1.0):
+https://github.com/adraenor/arcanum-modern/commit/281f3b4c5246
+The restocking check is new.
+
+diff --git a/src/ui/inven_ui.c b/src/ui/inven_ui.c
+index ebbebe903b8f5898ac78ba88381917dcb991e49d..e971f812baae75b2351b1353fa6179a7e6abc63b 100755
+--- a/src/ui/inven_ui.c
++++ b/src/ui/inven_ui.c
+@@ -723,7 +723,11 @@ void inven_ui_prepare_target(int64_t pc_obj, int64_t target_obj, int mode)
+             gold_obj = item_find_by_proto(substitute_inventory_obj, prototype_obj, 0);
+             while (gold_obj != OBJ_HANDLE_NULL) {
+                 amt = item_gold_get(gold_obj);
+-                item_gold_transfer(substitute_inventory_obj, target_obj, amt, gold_obj);
++
++                // Gold that stays where it is would be found again forever.
++                if (amt <= 0 || !item_gold_transfer(substitute_inventory_obj, target_obj, amt, gold_obj)) {
++                    break;
++                }
+                 gold_obj = item_find_by_proto(substitute_inventory_obj, prototype_obj, 0);
+             }
+         }
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 67b31b13ea62b7db974dccdfc567cdd190e0cd24..3ea298aa7ac17d3b3d8280b1a00221fcb8e0c8b5 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1306,6 +1306,7 @@ target_link_options(arcanum-tests PRIVATE
+     "-Wl,--wrap=tile_art_id_at"
+     # test_compare_fixes: no slot dump from the null asserts (#388, #389).
+     "-Wl,--wrap=anim_stats"
++    "-Wl,--wrap=proto_get_first_by_type"
+     "-Wl,--wrap=ui_talk_to"
+     "-Wl,--wrap=tig_art_exists"
+     "-Wl,--wrap=map_is_valid"
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index 52615dbfd1a1cfe8d7ad0e029dfce21262adda87..65478cccac9c4467e6e985667838d8737b24676e 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -16,6 +16,7 @@
+ #include "ui/intgame.h"
+ #include "ui/inven_ui.h"
+ #include "game/item.h"
++#include "game/proto.h"
+ #include "game/magictech.h"
+ #include "game/obj.h"
+ #include "game/object.h"
+@@ -451,8 +452,54 @@ TEST(a_queued_conversation_stops_when_the_speaker_is_attacked)
+     actor = 0;
+ }
+ 
++static int64_t coin_proto_obj;
++
++int64_t __real_proto_get_first_by_type(ObjectType type);
++int64_t __wrap_proto_get_first_by_type(ObjectType type)
++{
++    return coin_proto_obj != OBJ_HANDLE_NULL ? coin_proto_obj : __real_proto_get_first_by_type(type);
++}
++
++// The original asked for the same gold again until it was gone.
++TEST(a_shop_opens_though_its_gold_can_not_move)
++{
++    ObjectID gold_id = objid_create_a(BP_GOLD + 20);
++    int64_t proto_obj;
++    int64_t store_obj;
++    int64_t coins_obj;
++    extern bool test_obj_find_move_off;
++
++    int64_t merchant_obj = living(OBJ_TYPE_NPC);
++    int64_t hero_obj = living(OBJ_TYPE_PC);
++    extern bool test_reject_object_creation;
++    obj_field_handle_set(merchant_obj, OBJ_F_CRITTER_GOLD, OBJ_HANDLE_NULL);
++    store_obj = obj_harness_create_proto(OBJ_TYPE_CONTAINER);
++    proto_obj = obj_harness_create_proto(OBJ_TYPE_GOLD);
++    obj_pool_perm_oid_set(gold_id, proto_obj);
++    coin_proto_obj = proto_obj;
++    test_obj_find_move_off = true;
++    obj_create_inst(proto_obj, 1, &coins_obj);
++    test_obj_find_move_off = false;
++    obj_field_int32_set(coins_obj, OBJ_F_GOLD_QUANTITY, 37);
++    obj_arrayfield_obj_set(store_obj, OBJ_F_CONTAINER_INVENTORY_LIST_IDX, 0, coins_obj);
++    obj_field_int32_set(store_obj, OBJ_F_CONTAINER_INVENTORY_NUM, 1);
++    obj_field_handle_set(merchant_obj, OBJ_F_NPC_SUBSTITUTE_INVENTORY, store_obj);
++
++    test_reject_object_creation = true;
++    CHECK(critter_substitute_inventory_get(merchant_obj) == store_obj);
++    inven_ui_prepare_target(hero_obj, merchant_obj, INVEN_UI_MODE_BARTER);
++    test_reject_object_creation = false;
++    CHECK_INT(item_gold_get(coins_obj), 37);
++
++    coin_proto_obj = OBJ_HANDLE_NULL;
++    obj_pool_perm_oid_remove(gold_id);
++    obj_harness_destroy(hero_obj);
++    obj_harness_destroy(merchant_obj);
++}
++
+ void test_imports_suite(void)
+ {
++    RUN(a_shop_opens_though_its_gold_can_not_move);
+     RUN(a_queued_conversation_stops_when_the_speaker_is_attacked);
+     RUN(uap_uses_classic_plate_and_keeps_walking_shields);
+     RUN(mastery_quotes_the_fatigue_that_the_spell_charges);

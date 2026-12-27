@@ -1,0 +1,25 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/intgame.h b/src/ui/intgame.h
+index 9ffb4d85eda9825cd13f62119c5642903f6f92ce..32dd20871bd5b2319ccbce8f3e26eec0b880a314 100644
+--- a/src/ui/intgame.h
++++ b/src/ui/intgame.h
+@@ -131,6 +131,7 @@ tig_art_id_t intgame_item_icon_art_id_get(int64_t obj);
+ void intgame_message_window_display_attack(int64_t obj);
+ void intgame_message_window_display_defense(int64_t obj);
+ void intgame_toggle_primary_button(UiPrimaryButton btn, bool on);
++bool intgame_primary_button_is_lit(UiPrimaryButton btn); // Flip:
+ void intgame_set_map_button(UiPrimaryButton btn);
+ void intgame_magictech_item_validate(void);
+ void intgame_set_examine_obj(int64_t obj);
+@@ -186,4 +187,8 @@ bool intgame_debug_character_points(void);
+ // not one of the two, which a replay reports rather than silently ignoring.
+ bool intgame_mode_action(const char* action);
+ 
++// Flip: flip/quantity.c asks how many instead. 0 for none at all.
++int intgame_quantity_max(void);
++void intgame_quantity_answer(int quantity);
++
+ #endif /* ARCANUM_UI_INTGAME_H_ */

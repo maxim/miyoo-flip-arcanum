@@ -1,0 +1,31 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/include/tig/message.h b/first_party/tig/include/tig/message.h
+index 9864bc70991153d914d35523a8b0739df18ebeba..eb721fdc35499ffe502c7aa1342d06f503bb589e 100755
+--- a/first_party/tig/include/tig/message.h
++++ b/first_party/tig/include/tig/message.h
+@@ -75,6 +75,22 @@ typedef struct TigMessage {
+     } data;
+ } TigMessage;
+ 
++// Flip: follows the engine's input. `tig_ping` runs in every loop the engine
++// has, also in menus and dialog boxes, so whoever listens keeps working there.
++typedef struct TigMessageListener {
++    // Before the events are read.
++    void (*before)(void);
++
++    // For each event, with coordinates on the screen. Returns true to keep it
++    // from the game.
++    bool (*event)(const SDL_Event* event);
++
++    // Once they've all been read.
++    void (*after)(void);
++} TigMessageListener;
++
++void tig_message_set_listener(const TigMessageListener* listener);
++
+ int tig_message_init(TigInitInfo* init_info);
+ void tig_message_exit(void);
+ void tig_message_ping(void);

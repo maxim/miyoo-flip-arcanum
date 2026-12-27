@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:22 -0500
+Subject: [PATCH] Only confirm a successful quicksave
+
+F7 announced success even when saving failed. Check the return value
+before showing the completion message. This takes the success check
+only, not the extra feedback API.
+
+See the licensed engine at 9e370473.
+
+Adapted under the Sustainable Use License 1.0:
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/b0f6a683
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/9e370473
+
+Co-authored-by: cdomergue <8959036+cdomergue@users.noreply.github.com>
+
+diff --git a/src/main.c b/src/main.c
+index 09bb05e270345106737eb2b26d3d3a1b0b9af20c..546648bfe73f1ce1d963d8d2c354351c1e49797f 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -991,8 +991,9 @@ void main_loop(void)
+                                 intgame_mode_set(INTGAME_MODE_MAIN);
+                                 intgame_mode_set(INTGAME_MODE_MAIN);
+                                 mainmenu_ui_feedback_saving();
+-                                gamelib_save("SlotAuto", "Auto-Save");
+-                                mainmenu_ui_feedback_saving_completed();
++                                if (gamelib_save("SlotAuto", "Auto-Save")) {
++                                    mainmenu_ui_feedback_saving_completed();
++                                }
+                             } else {
+                                 mainmenu_ui_feedback_cannot_save_in_tb();
+                             }

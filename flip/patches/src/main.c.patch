@@ -1,0 +1,121 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/main.c b/src/main.c
+index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef58e505150 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -13,6 +13,7 @@
+ #include <tig/tig.h>
+ 
+ #include "ce_version.h"
++#include "flip/flip.h" // Flip:
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/combat.h"
+@@ -285,6 +286,8 @@ int main(int argc, char** argv)
+         wmap_rnd_disable();
+     }
+ 
++    if (strstr(lpCmdLine, "-noautosave") != NULL) flip_autosave_disable(); // Flip:
++
+     // CE: `-deterministic` / `-deterministic=SEED` pins the RNG, the GUID
+     // source and the frame clock for this run, so two runs of the same save
+     // can be compared byte for byte. See game/determinism.h. A harness wants
+@@ -472,6 +475,7 @@ int main(int argc, char** argv)
+     init_info.flags |= TIG_INITIALIZE_SET_WINDOW_NAME;
+     init_info.window_name = "Arcanum: Of Steamworks & Magick Obscura - Community Edition";
+ 
++    flip_init(); // Flip: before the window opens
+     if (tig_init(&init_info) != TIG_OK) {
+         // NOTE: Verified against original main 0x401000 - the original falls through to its final `return 0`; transcription faithful.
+         return EXIT_SUCCESS;
+@@ -509,6 +513,8 @@ int main(int argc, char** argv)
+         return EXIT_SUCCESS;
+     }
+ 
++    flip_set_world_window(game_init_info.iso_window_handle); // Flip:
++
+     tig_mouse_hide();
+ 
+     // WorldEd's engine half is in this tree: 24 modules take `init_info->editor`
+@@ -693,7 +699,7 @@ int main(int argc, char** argv)
+         return EXIT_SUCCESS;
+     }
+ 
+-    if (highres_config->intro) {
++    if (!flip_place_pending(harness_autoload || harness_newgame) && highres_config->intro) { // Flip:
+         gmovie_play(8, GAME_MOVIE_NO_FINAL_FLIP, 0);
+     }
+ 
+@@ -705,6 +711,7 @@ int main(int argc, char** argv)
+         mainmenu_ui_autoload_slot_set(harness_autoload_slot);
+     }
+     mainmenu_ui_newgame_set(harness_newgame);
++    if (harness_newgame > 0) flip_probe_note_newgame(); // Flip:
+ 
+     // 2026-08-21: headless savegame round-trip (SAVE-ROUNDTRIP.md in
+     // arcanum-work). No-op unless `-roundtrip:` was given. Runs at the exact
+@@ -717,6 +724,7 @@ int main(int argc, char** argv)
+         gamelib_exit();
+         tig_exit();
+         tig_memory_print_stats(TIG_MEMORY_STATS_PRINT_ALL_BLOCKS);
++        flip_leave(EXIT_SUCCESS); // Flip:
+         // NOTE: Verified against original main 0x401000 - original runs this same cleanup and returns 0; transcription faithful.
+         return EXIT_SUCCESS;
+     }
+@@ -735,6 +743,7 @@ int main(int argc, char** argv)
+     tig_debug_printf("%s\n", msg);
+ 
+     main_loop();
++    flip_place_forget(); // Flip: deliberate quit
+ 
+     // CE (card O2): how many frames the run actually took.
+     //
+@@ -764,6 +773,7 @@ int main(int argc, char** argv)
+     gamelib_exit();
+     tig_exit();
+     tig_memory_print_stats(TIG_MEMORY_STATS_PRINT_ALL_BLOCKS);
++    flip_leave(harness_exit_code); // Flip:
+ 
+     return harness_exit_code;
+ }
+@@ -826,6 +836,7 @@ void main_loop(void)
+             output_profile_data = false;
+         }
+ 
++        flip_place_tick(false); // Flip: between frames, including the first after loading
+         tig_ping();
+         gamelib_ping();
+         iso_redraw();
+@@ -977,6 +988,7 @@ void main_loop(void)
+                             }
+                         }
+                         break;
++                    case FLIP_KEY_QUICK_SAVE: // Flip:
+                     case SDL_SCANCODE_F7:
+                         if (!critter_is_dead(player_get_local_pc_obj())) {
+                             if (wmap_ui_is_created()) {
+@@ -991,7 +1003,8 @@ void main_loop(void)
+                                 intgame_mode_set(INTGAME_MODE_MAIN);
+                                 intgame_mode_set(INTGAME_MODE_MAIN);
+                                 mainmenu_ui_feedback_saving();
+-                                if (gamelib_save("SlotAuto", "Auto-Save")) {
++                                // Flip: "SlotAuto" with F7. Ours takes turns.
++                                if (flip_quick_save_run(message.data.keyboard.scancode)) {
+                                     mainmenu_ui_feedback_saving_completed();
+                                 }
+                             } else {
+@@ -1264,6 +1277,11 @@ void handle_mouse_scroll(void)
+     int height;
+     int tolerance;
+ 
++    // Flip: the edges are elsewhere, because the screen shows only a part.
++    if (flip_scroll_at_edges()) {
++        return;
++    }
++
+     if (!tig_get_active()) {
+         scroll_stop();
+         return;

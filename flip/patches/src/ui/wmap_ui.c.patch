@@ -1,0 +1,729 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/wmap_ui.c b/src/ui/wmap_ui.c
+index 29ad30d38c2a28bf1197d09e123942ce8747830a..9d5b895432d8430e97bacab2c30552b2aa3550b3 100644
+--- a/src/ui/wmap_ui.c
++++ b/src/ui/wmap_ui.c
+@@ -2,6 +2,7 @@
+ 
+ #include <stdio.h>
+ 
++#include "flip/flip.h"
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/antiteleport.h"
+@@ -189,6 +190,8 @@ static WmapNoteTypeInfo wmap_note_type_info[WMAP_NOTE_TYPE_COUNT] = {
+     /*  WMAP_NOTE_TYPE_NEW_LOC */ { .num = 814, .enabled = true },
+ };
+ 
++static bool wmap_ui_whole_town_draw(void); // Flip:
++static void wmap_ui_whole_town_forget(void); // Flip:
+ static void wmap_ui_town_shutdown(void);
+ static void wmap_ui_town_notes_save(void);
+ static void wmap_ui_destroy(void);
+@@ -483,6 +486,34 @@ static int wmap_ui_num_town_notes;
+ // 0x66D874
+ static int wmap_ui_townmap;
+ 
++// Flip: all of a town in one picture, see below.
++static struct {
++    bool shown;
++
++    // It's kept while the town and what the player knows of it stay the same.
++    TigVideoBuffer* picture;
++    int townmap;
++    unsigned int known_mark;
++
++    // The town's own pictures, as far as they've been read. That's what takes
++    // long, and every walk through the town makes more of it known. The largest
++    // town takes 55 MB. Another town takes their place.
++    TigVideoBuffer** tiles;
++    int tile_count;
++
++    // The part of the town there's anything to see of, where that is in the small
++    // picture, and how much smaller.
++    TigRect part;
++    TigRect town;
++    float scale;
++
++    // The hero's row when it was begun, how many rows are done, from there on up
++    // and down, and how many pictures of the next one.
++    int first_row;
++    int rows_done;
++    int columns_done;
++} wmap_ui_whole_town;
++
+ // 0x66D878
+ static int wmap_ui_loaded_townmap;
+ 
+@@ -847,6 +878,7 @@ void wmap_ui_exit(void)
+     }
+ 
+     wmap_ui_destroy();
++    wmap_ui_whole_town_forget(); // Flip:
+     wmap_ui_town_shutdown();
+     mes_unload(wmap_ui_worldmap_mes_file);
+     for (mode = 0; mode < WMAP_UI_MODE_COUNT; mode++) {
+@@ -1239,10 +1271,16 @@ void wmap_ui_open_internal(void)
+ 
+     loc = obj_field_int64_get(pc_obj, OBJ_F_LOCATION);
+     sector_id = sector_id_from_loc(loc);
+-    if (sector_is_blocked(sector_id)) {
++    if (sector_is_blocked(sector_id)
++        && (!flip_enabled() || wmap_ui_selecting || townmap_get(sector_id) == TOWNMAP_NONE)) { // Flip: the town's map is no trouble
+         mes_file_entry.num = 605; // "The World Map is not available."
+         mes_get_msg(wmap_ui_worldmap_mes_file, &mes_file_entry);
+ 
++        // Flip: and what one can do about it.
++        if (flip_enabled()) {
++            mes_file_entry.str = "The map can't be opened right here, by the water or the rocks. Walk away from them first.";
++        }
++
+         ui_message.type = UI_MSG_TYPE_FEEDBACK;
+         ui_message.str = mes_file_entry.str;
+         intgame_message_window_display_msg(&ui_message);
+@@ -1516,6 +1554,7 @@ void wmap_ui_close(void)
+         wmap_ui_obj = OBJ_HANDLE_NULL;
+         wmap_ui_spell = -1;
+         wmap_ui_destroy();
++        wmap_ui_whole_town.shown = false; // Flip: the picture is kept for the next time.
+         wmap_ui_town_shutdown();
+     }
+ }
+@@ -2503,6 +2542,8 @@ void wmap_ui_add_area_note(int id)
+     WmapNote note;
+     const char* name;
+ 
++    if (flip_enabled() && area_is_unnamed(id)) return; // Flip:
++
+     note.id = id;
+     note.flags = 0x2;
+     note.field_10 = 0;
+@@ -4463,7 +4504,8 @@ void wmap_continent_refresh(void)
+     tmp_rect.height = 3;
+     tig_window_fill(wmap_ui_window, &tmp_rect, tig_color_make(0, 255, 0));
+ 
+-    if (tig_art_interface_id_create(217, 0, 0, 0, &(art_blit_info.art_id)) == TIG_OK
++    if (wmap_ui_nav_cvr_frame.width != 0 // Flip: see wmap_ui_uncover.
++        && tig_art_interface_id_create(217, 0, 0, 0, &(art_blit_info.art_id)) == TIG_OK
+         && tig_art_frame_data(art_blit_info.art_id, &art_frame_data) == TIG_OK) {
+         src_rect.x = 0;
+         src_rect.y = 0;
+@@ -4914,6 +4956,11 @@ void wmap_town_refresh_rect(TigRect* rect)
+     ObjectNode* node;
+     int note;
+ 
++    // Flip: all of it in one picture.
++    if (wmap_ui_whole_town_draw()) {
++        return;
++    }
++
+     if (rect == NULL) {
+         rect = &(wmap_ui_mode_info[WMAP_UI_MODE_TOWN].rect);
+     }
+@@ -5254,3 +5301,603 @@ void wmap_note_icon_blit(int type, WmapCoords* coords, TigRect* a3, TigRect* a4,
+         tig_window_blit_art(wmap_ui_window, &art_blit_info);
+     }
+ }
++
++// ----- Flip: see the header -----
++
++static WmapInfo* wmap_ui_info(void)
++{
++    return &(wmap_ui_mode_info[wmap_ui_mode]);
++}
++
++static WmapRoute* wmap_ui_route(void)
++{
++    return &(wmap_ui_routes[wmap_ui_mode == WMAP_UI_MODE_TOWN ? WMAP_ROUTE_TYPE_TOWN : WMAP_ROUTE_TYPE_WORLD]);
++}
++
++// ----- All of a town in one picture -----
++
++// A town has thousands of small pictures. Adding them may take this much of each
++// frame.
++#define WHOLE_TOWN_MS 20
++
++static void wmap_ui_whole_town_forget(void)
++{
++    int tile;
++
++    if (wmap_ui_whole_town.picture != NULL) {
++        tig_video_buffer_destroy(wmap_ui_whole_town.picture);
++    }
++
++    for (tile = 0; tile < wmap_ui_whole_town.tile_count; tile++) {
++        if (wmap_ui_whole_town.tiles[tile] != NULL) {
++            tig_video_buffer_destroy(wmap_ui_whole_town.tiles[tile]);
++        }
++    }
++    if (wmap_ui_whole_town.tiles != NULL) {
++        FREE(wmap_ui_whole_town.tiles);
++    }
++
++    SDL_zero(wmap_ui_whole_town);
++}
++
++static TigVideoBuffer* wmap_ui_picture_create(int width, int height)
++{
++    TigVideoBufferCreateInfo vb_create_info = { 0 };
++    TigVideoBuffer* video_buffer;
++
++    vb_create_info.flags = TIG_VIDEO_BUFFER_CREATE_SYSTEM_MEMORY;
++    vb_create_info.width = width;
++    vb_create_info.height = height;
++
++    return tig_video_buffer_create(&vb_create_info, &video_buffer) == TIG_OK ? video_buffer : NULL;
++}
++
++static bool wmap_ui_whole_town_is_current(void)
++{
++    return wmap_ui_whole_town.picture != NULL
++        && wmap_ui_whole_town.townmap == wmap_ui_townmap
++        && wmap_ui_whole_town.known_mark == townmap_known_mark(wmap_ui_townmap);
++}
++
++static void wmap_ui_town_tile_path(int tile, char* path, size_t size)
++{
++    const char* name = wmap_ui_mode_info[WMAP_UI_MODE_TOWN].field_68;
++
++    snprintf(path, size, "townmap\\%s\\%s%06d.bmp", name, name, tile);
++}
++
++// Whether the player has been there, or nearly. Near the edge of what they know
++// the picture fades out, which `blit_info` says how to do.
++static bool wmap_ui_town_tile_is_known(int tile, TigVideoBufferBlitInfo* blit_info)
++{
++    blit_info->flags = 0;
++    return townmap_is_waitable(wmap_ui_townmap) || townmap_tile_blit_info(wmap_ui_townmap, tile, blit_info);
++}
++
++// Around a town there's a lot of nothing, which has no pictures of its own.
++static bool wmap_ui_town_tile_shows_anything(int tile)
++{
++    TigVideoBufferBlitInfo unused;
++
++    return townmap_tile_has_picture(wmap_ui_townmap, tile) && wmap_ui_town_tile_is_known(tile, &unused);
++}
++
++static TigRect wmap_ui_whole_town_part(void)
++{
++    WmapInfo* wmap_info = &(wmap_ui_mode_info[WMAP_UI_MODE_TOWN]);
++    TigRect part = { 0, 0, 0, 0 };
++    int tile;
++
++    for (tile = 0; tile < wmap_info->num_tiles; tile++) {
++        TigRect rect = {
++            tile % wmap_info->num_hor_tiles * wmap_info->tile_width,
++            tile / wmap_info->num_hor_tiles * wmap_info->tile_height,
++            wmap_info->tile_width,
++            wmap_info->tile_height,
++        };
++
++        if (!wmap_ui_town_tile_shows_anything(tile)) {
++            continue;
++        }
++
++        if (part.width == 0) {
++            part = rect;
++        } else {
++            tig_rect_union(&part, &rect, &part);
++        }
++    }
++
++    if (part.width == 0) {
++        part.width = wmap_info->map_width;
++        part.height = wmap_info->map_height;
++    }
++
++    return part;
++}
++
++static bool wmap_ui_whole_town_begin(void)
++{
++    WmapInfo* wmap_info = &(wmap_ui_mode_info[WMAP_UI_MODE_TOWN]);
++    TigRect part = wmap_ui_whole_town_part();
++    float scale_x = (float)wmap_info->rect.width / (float)part.width;
++    float scale_y = (float)wmap_info->rect.height / (float)part.height;
++
++    if (wmap_ui_whole_town.townmap != wmap_ui_townmap || wmap_ui_whole_town.tile_count != wmap_info->num_tiles) {
++        wmap_ui_whole_town_forget();
++        wmap_ui_whole_town.townmap = wmap_ui_townmap;
++        wmap_ui_whole_town.tile_count = wmap_info->num_tiles;
++        wmap_ui_whole_town.tiles = (TigVideoBuffer**)CALLOC(wmap_info->num_tiles, sizeof(*wmap_ui_whole_town.tiles));
++    } else if (wmap_ui_whole_town.picture != NULL) {
++        tig_video_buffer_destroy(wmap_ui_whole_town.picture);
++    }
++
++    wmap_ui_whole_town.rows_done = 0;
++    wmap_ui_whole_town.columns_done = 0;
++    wmap_ui_whole_town.known_mark = townmap_known_mark(wmap_ui_townmap);
++    wmap_ui_whole_town.first_row = wmap_info->field_3C.y / wmap_info->tile_height;
++    wmap_ui_whole_town.part = part;
++    wmap_ui_whole_town.picture = wmap_ui_picture_create(wmap_info->rect.width, wmap_info->rect.height);
++    if (wmap_ui_whole_town.picture == NULL) {
++        return false;
++    }
++
++    wmap_ui_whole_town.scale = SDL_min(SDL_min(scale_x, scale_y), 1.0f);
++    wmap_ui_whole_town.town.width = (int)((float)part.width * wmap_ui_whole_town.scale);
++    wmap_ui_whole_town.town.height = (int)((float)part.height * wmap_ui_whole_town.scale);
++    wmap_ui_whole_town.town.x = (wmap_info->rect.width - wmap_ui_whole_town.town.width) / 2;
++    wmap_ui_whole_town.town.y = (wmap_info->rect.height - wmap_ui_whole_town.town.height) / 2;
++
++    return true;
++}
++
++// The mean color of a part of a picture, so that no street gets lost.
++static uint32_t wmap_ui_mean_color(const TigVideoBufferData* data, int left, int top, int right, int bottom)
++{
++    unsigned int sums[4] = { 0 };
++    unsigned int count = 0;
++    uint32_t color = 0;
++    int x;
++    int y;
++    int channel;
++
++    for (y = top; y < bottom; y++) {
++        const uint32_t* row = (const uint32_t*)((const uint8_t*)data->pixels + y * data->pitch);
++
++        for (x = left; x < right; x++) {
++            for (channel = 0; channel < 4; channel++) {
++                sums[channel] += (row[x] >> (8 * channel)) & 0xFF;
++            }
++            count++;
++        }
++    }
++
++    for (channel = 0; channel < 4; channel++) {
++        color |= (count > 0 ? sums[channel] / count : 0) << (8 * channel);
++    }
++
++    return color;
++}
++
++// Puts one of the town's pictures, whose corner is at `x` and `y` in the part,
++// where it belongs in the small one.
++static void wmap_ui_shrink(TigVideoBuffer* from, int x, int y)
++{
++    float scale = wmap_ui_whole_town.scale;
++    const TigRect* town = &(wmap_ui_whole_town.town);
++    TigVideoBufferData source;
++    TigVideoBufferData target;
++    int column;
++    int row;
++
++    tig_video_buffer_lock(from);
++    tig_video_buffer_lock(wmap_ui_whole_town.picture);
++    if (tig_video_buffer_data(from, &source) == TIG_OK
++        && tig_video_buffer_data(wmap_ui_whole_town.picture, &target) == TIG_OK
++        && source.bpp == 32
++        && target.bpp == 32) {
++        for (row = (int)((float)y * scale); row < town->height && (float)row < (float)(y + source.height) * scale; row++) {
++            uint32_t* pixels = (uint32_t*)((uint8_t*)target.pixels + (town->y + row) * target.pitch) + town->x;
++            int top = SDL_clamp((int)((float)row / scale) - y, 0, source.height - 1);
++            int bottom = SDL_clamp((int)((float)(row + 1) / scale) - y, top + 1, source.height);
++
++            for (column = (int)((float)x * scale); column < town->width && (float)column < (float)(x + source.width) * scale; column++) {
++                int left = SDL_clamp((int)((float)column / scale) - x, 0, source.width - 1);
++                int right = SDL_clamp((int)((float)(column + 1) / scale) - x, left + 1, source.width);
++
++                pixels[column] = wmap_ui_mean_color(&source, left, top, right, bottom);
++            }
++        }
++    }
++    tig_video_buffer_unlock(wmap_ui_whole_town.picture);
++    tig_video_buffer_unlock(from);
++}
++
++// The same file as in `wmTileArtLockMode`. NULL if it can't be read.
++static TigVideoBuffer* wmap_ui_whole_town_tile(int tile)
++{
++    TigVideoBuffer** kept = &(wmap_ui_whole_town.tiles[tile]);
++    char path[TIG_MAX_PATH];
++    TigRect rect;
++
++    if (*kept == NULL) {
++        wmap_ui_town_tile_path(tile, path, sizeof(path));
++        if (!wmTileArtLoad(path, kept, &rect)) {
++            *kept = NULL;
++        }
++    }
++
++    return *kept;
++}
++
++static void wmap_ui_whole_town_add(int tile)
++{
++    WmapInfo* wmap_info = &(wmap_ui_mode_info[WMAP_UI_MODE_TOWN]);
++    TigRect rect = { 0, 0, wmap_info->tile_width, wmap_info->tile_height };
++    TigVideoBufferBlitInfo blit_info = { 0 };
++    TigVideoBuffer* loaded;
++    TigVideoBuffer* shaded;
++
++    if (!wmap_ui_town_tile_shows_anything(tile)) {
++        return;
++    }
++
++    wmap_ui_town_tile_is_known(tile, &blit_info);
++    loaded = wmap_ui_whole_town_tile(tile);
++    if (loaded == NULL) {
++        return;
++    }
++
++    // With the shade that the large map has at the edge.
++    shaded = wmap_ui_picture_create(rect.width, rect.height);
++    if (shaded != NULL) {
++        blit_info.src_video_buffer = loaded;
++        blit_info.src_rect = &rect;
++        blit_info.dst_video_buffer = shaded;
++        blit_info.dst_rect = &rect;
++        tig_video_buffer_blit(&blit_info);
++
++        wmap_ui_shrink(shaded,
++            tile % wmap_info->num_hor_tiles * wmap_info->tile_width - wmap_ui_whole_town.part.x,
++            tile / wmap_info->num_hor_tiles * wmap_info->tile_height - wmap_ui_whole_town.part.y);
++        tig_video_buffer_destroy(shaded);
++    }
++}
++
++// 0, 1, 2, 3... are the hero's row, the one below, the one above, the second one
++// below... or -1 if that's off the map.
++static int wmap_ui_whole_town_row(int number)
++{
++    WmapInfo* wmap_info = &(wmap_ui_mode_info[WMAP_UI_MODE_TOWN]);
++    int row = wmap_ui_whole_town.first_row + (number % 2 != 0 ? (number + 1) / 2 : -number / 2);
++
++    return row >= 0 && row < wmap_info->num_vert_tiles ? row : -1;
++}
++
++bool wmap_ui_whole_town_is_done(void)
++{
++    return wmap_ui_whole_town.rows_done > 2 * wmap_ui_mode_info[WMAP_UI_MODE_TOWN].num_vert_tiles;
++}
++
++bool wmap_ui_whole_town_go_on(void)
++{
++    WmapInfo* wmap_info = &(wmap_ui_mode_info[WMAP_UI_MODE_TOWN]);
++    Uint64 end = SDL_GetTicks() + WHOLE_TOWN_MS;
++
++    if (wmap_ui_view_get() != WMAP_UI_VIEW_WHOLE_TOWN || wmap_ui_whole_town_is_done()) {
++        return false;
++    }
++
++    while (!wmap_ui_whole_town_is_done() && SDL_GetTicks() < end) {
++        int row = wmap_ui_whole_town_row(wmap_ui_whole_town.rows_done);
++
++        if (row == -1 || wmap_ui_whole_town.columns_done == wmap_info->num_hor_tiles) {
++            wmap_ui_whole_town.rows_done++;
++            wmap_ui_whole_town.columns_done = 0;
++        } else {
++            wmap_ui_whole_town_add(row * wmap_info->num_hor_tiles + wmap_ui_whole_town.columns_done++);
++        }
++    }
++    wmap_ui_refresh();
++
++    return true;
++}
++
++// Instead of the large pictures.
++static bool wmap_ui_whole_town_draw(void)
++{
++    TigRect rect = wmap_ui_mode_info[WMAP_UI_MODE_TOWN].rect;
++    TigRect source = { 0, 0, rect.width, rect.height };
++    TigRect dirty = rect;
++    TigVideoBufferBlitInfo blit_info = { 0 };
++
++    if (!wmap_ui_whole_town.shown || wmap_ui_whole_town.picture == NULL) {
++        return false;
++    }
++
++    if (tig_window_vbid_get(wmap_ui_window, &(blit_info.dst_video_buffer)) == TIG_OK) {
++        blit_info.src_video_buffer = wmap_ui_whole_town.picture;
++        blit_info.src_rect = &source;
++        blit_info.dst_rect = &rect;
++        tig_video_buffer_blit(&blit_info);
++    }
++
++    dirty.y += wmap_ui_window_frame.y;
++    tig_window_invalidate_rect(&dirty);
++
++    return true;
++}
++
++// ----- Which map -----
++
++WmapUiView wmap_ui_view_get(void)
++{
++    return wmap_ui_mode == WMAP_UI_MODE_TOWN && wmap_ui_whole_town.shown ? WMAP_UI_VIEW_WHOLE_TOWN : (WmapUiView)wmap_ui_mode;
++}
++
++void wmap_ui_view_set(WmapUiView view)
++{
++    if (view == WMAP_UI_VIEW_WHOLE_TOWN) {
++        wmap_ui_mode_set(WMAP_UI_MODE_TOWN);
++        wmap_ui_whole_town.shown = wmap_ui_mode == WMAP_UI_MODE_TOWN
++            && (wmap_ui_whole_town_is_current() || wmap_ui_whole_town_begin());
++    } else {
++        wmap_ui_whole_town.shown = false;
++        wmap_ui_mode_set((WmapUiMode)view);
++    }
++
++    wmap_ui_refresh();
++}
++
++int64_t wmap_ui_spot_loc(int x, int y)
++{
++    int64_t loc;
++
++    townmap_coords_to_loc(&wmap_ui_tmi, x, y, &loc);
++    return loc;
++}
++
++bool wmap_ui_loc_spot(int64_t loc, int* x, int* y)
++{
++    WmapInfo* wmap_info = &(wmap_ui_mode_info[WMAP_UI_MODE_TOWN]);
++    TigVideoBufferBlitInfo unused;
++
++    if (wmap_ui_mode != WMAP_UI_MODE_TOWN) {
++        return false;
++    }
++
++    // It's 0, 0 for what isn't on the map.
++    townmap_loc_to_coords(&wmap_ui_tmi, loc, x, y);
++    return (*x != 0 || *y != 0)
++        && wmap_ui_town_tile_is_known(*x / wmap_info->tile_width + *y / wmap_info->tile_height * wmap_info->num_hor_tiles, &unused);
++}
++
++bool wmap_ui_map_is_outside(int map)
++{
++    return map == wmap_ui_map_keyed_to;
++}
++
++bool wmap_ui_is_in_town(void)
++{
++    return wmap_ui_townmap != TOWNMAP_NONE;
++}
++
++bool wmap_ui_is_land_blocked(void)
++{
++    return sector_is_blocked(sector_id_from_loc(obj_field_int64_get(player_get_local_pc_obj(), OBJ_F_LOCATION)));
++}
++
++bool wmap_ui_is_selecting(void)
++{
++    return wmap_ui_selecting;
++}
++
++bool wmap_ui_is_travelling(void)
++{
++    return wmap_ui_state == WMAP_UI_STATE_MOVING;
++}
++
++bool wmap_ui_is_travel_possible(void)
++{
++    return wmap_ui_can_travel && !wmap_ui_selecting;
++}
++
++void wmap_ui_uncover(void)
++{
++    wmap_ui_nav_cvr_frame.width = 0;
++    wmap_ui_nav_cvr_frame.height = 0;
++    tig_button_hide(wmap_ui_navigate_button_info.button_handle);
++    wmap_ui_info()->refresh();
++}
++
++TigRect wmap_ui_map_rect(void)
++{
++    TigRect rect = wmap_ui_info()->rect;
++
++    rect.y += wmap_ui_window_frame.y;
++    return rect;
++}
++
++void wmap_ui_spot_to_picture(int* x, int* y)
++{
++    TigRect rect = wmap_ui_map_rect();
++    WmapCoords coords;
++
++    if (wmap_ui_mode == WMAP_UI_MODE_CONTINENT) {
++        wmap_continent_scale_coords(rect.x + *x, rect.y + *y, &coords);
++        *x = rect.x + coords.x;
++        *y = rect.y + coords.y;
++    } else if (wmap_ui_view_get() == WMAP_UI_VIEW_WHOLE_TOWN) {
++        *x = rect.x + wmap_ui_whole_town.town.x + (int)((float)(*x - wmap_ui_whole_town.part.x) * wmap_ui_whole_town.scale);
++        *y = rect.y + wmap_ui_whole_town.town.y + (int)((float)(*y - wmap_ui_whole_town.part.y) * wmap_ui_whole_town.scale);
++    } else {
++        *x += rect.x - wmap_ui_info()->field_34;
++        *y += rect.y - wmap_ui_info()->field_38;
++    }
++}
++
++void wmap_ui_picture_to_spot(int* x, int* y)
++{
++    TigRect rect = wmap_ui_map_rect();
++    WmapCoords coords;
++
++    if (wmap_ui_view_get() == WMAP_UI_VIEW_WHOLE_TOWN) {
++        *x = wmap_ui_whole_town.part.x + (int)((float)(*x - rect.x - wmap_ui_whole_town.town.x) / wmap_ui_whole_town.scale);
++        *y = wmap_ui_whole_town.part.y + (int)((float)(*y - rect.y - wmap_ui_whole_town.town.y) / wmap_ui_whole_town.scale);
++        return;
++    }
++
++    wmap_ui_info()->field_2BC(*x, *y, &coords);
++    *x = coords.x;
++    *y = coords.y;
++}
++
++void wmap_ui_spot_clamp(int* x, int* y)
++{
++    TigRect rect = wmap_ui_map_rect();
++    int right = wmap_ui_info()->field_60 + rect.width - 1;
++    int bottom = wmap_ui_info()->field_64 + rect.height - 1;
++
++    if (wmap_ui_mode == WMAP_UI_MODE_CONTINENT) {
++        right = rect.x + rect.width - 1;
++        bottom = rect.y + rect.height - 1;
++        wmap_ui_picture_to_spot(&right, &bottom);
++    }
++
++    if (wmap_ui_view_get() == WMAP_UI_VIEW_WHOLE_TOWN) {
++        const TigRect* part = &(wmap_ui_whole_town.part);
++
++        *x = SDL_clamp(*x, part->x, part->x + part->width - 1);
++        *y = SDL_clamp(*y, part->y, part->y + part->height - 1);
++        return;
++    }
++
++    *x = SDL_clamp(*x, 0, right);
++    *y = SDL_clamp(*y, 0, bottom);
++}
++
++void wmap_ui_spot_show(int x, int y)
++{
++    WmapInfo* wmap_info = wmap_ui_info();
++    int margin_x = wmap_info->rect.width / 4;
++    int margin_y = wmap_info->rect.height / 4;
++    int left;
++    int top;
++
++    if (wmap_ui_mode == WMAP_UI_MODE_CONTINENT || wmap_ui_view_get() == WMAP_UI_VIEW_WHOLE_TOWN) {
++        return;
++    }
++
++    left = SDL_clamp(wmap_info->field_34, x - wmap_info->rect.width + margin_x, x - margin_x);
++    top = SDL_clamp(wmap_info->field_38, y - wmap_info->rect.height + margin_y, y - margin_y);
++    left = SDL_clamp(left, 0, SDL_max(wmap_info->field_60, 0));
++    top = SDL_clamp(top, 0, SDL_max(wmap_info->field_64, 0));
++
++    if (left != wmap_info->field_34 || top != wmap_info->field_38) {
++        wmap_info->field_34 = left;
++        wmap_info->field_38 = top;
++        wmap_info->refresh();
++    }
++}
++
++void wmap_ui_hero_spot(int* x, int* y)
++{
++    // The continent shows the world's.
++    WmapInfo* wmap_info = &(wmap_ui_mode_info[wmap_ui_mode == WMAP_UI_MODE_TOWN ? WMAP_UI_MODE_TOWN : WMAP_UI_MODE_WORLD]);
++
++    *x = wmap_info->field_3C.x;
++    *y = wmap_info->field_3C.y;
++}
++
++int wmap_ui_place_count(void)
++{
++    return *(wmap_ui_info()->num_notes);
++}
++
++WmapUiPlace wmap_ui_place_get(int index)
++{
++    const WmapNote* note = &(wmap_ui_info()->notes[index]);
++    WmapUiPlace place;
++
++    place.x = note->coords.x;
++    place.y = note->coords.y;
++    place.name = note->str;
++    place.description = wmap_ui_mode != WMAP_UI_MODE_TOWN && note->id < 200 ? area_get_description(note->id) : NULL;
++    return place;
++}
++
++int wmap_ui_stop_count(void)
++{
++    return wmap_ui_route()->length;
++}
++
++int wmap_ui_stop_at(int x, int y)
++{
++    WmapCoords coords = { x, y };
++    int index;
++
++    return wmap_ui_waypoint_at_coords(&coords, &index) ? index : -1;
++}
++
++void wmap_ui_stop_get(int index, int* x, int* y)
++{
++    *x = wmap_ui_route()->waypoints[index].coords.x;
++    *y = wmap_ui_route()->waypoints[index].coords.y;
++}
++
++bool wmap_ui_stop_add(int x, int y)
++{
++    WmapCoords coords = { x, y };
++
++    return wmap_ui_add_waypoint(&coords);
++}
++
++// The same as in `wmap_ui_add_waypoint`.
++bool wmap_ui_is_way(int64_t from_sector, int x, int y)
++{
++    static int8_t rotations[5000];
++    WmapCoords coords = { x, y };
++    WmapRouteWaypoint waypoint = { 0 };
++    WmapPathInfo path_info = { 0 };
++
++    waypoint.coords = coords;
++    wmap_ui_coords_to_loc(&coords, &(waypoint.loc));
++    wmap_ui_snap_waypoint_to_area(&waypoint);
++
++    path_info.from = from_sector;
++    path_info.to = sector_id_from_loc(waypoint.loc);
++    path_info.max_rotations = SDL_arraysize(rotations);
++    path_info.rotations = rotations;
++
++    return wmap_path_make(&path_info) != 0;
++}
++
++void wmap_ui_stop_remove(int index)
++{
++    wmap_ui_remove_waypoint(index);
++    wmap_ui_selected_waypoint = wmap_ui_route()->length - 1;
++}
++
++// As if the mouse had done it.
++void wmap_ui_travel(void)
++{
++    TigMessage msg = { 0 };
++
++    msg.type = TIG_MESSAGE_BUTTON;
++    msg.data.button.button_handle = wmap_ui_travel_button_info.button_handle;
++    msg.data.button.state = TIG_BUTTON_STATE_RELEASED;
++    wmap_ui_message_filter(&msg);
++}
++
++void wmap_ui_spot_choose(int x, int y)
++{
++    TigRect screen = { 0, 0, 800, 600 };
++    TigMessage msg = { 0 };
++
++    wmap_ui_spot_to_picture(&x, &y);
++    hrp_apply(&screen, GRAVITY_CENTER_HORIZONTAL | hrp_menu_gravity());
++    msg.type = TIG_MESSAGE_MOUSE;
++    msg.data.mouse.event = TIG_MESSAGE_MOUSE_LEFT_BUTTON_UP;
++    msg.data.mouse.x = x + screen.x;
++    msg.data.mouse.y = y + screen.y;
++    wmap_ui_message_filter(&msg);
++}

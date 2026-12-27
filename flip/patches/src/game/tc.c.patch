@@ -1,0 +1,24 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/tc.c b/src/game/tc.c
+index f4fb6003ce8c5934fbcea80057902052c79dc4e5..c46214afba52b5cc1497f6903140b6233fb127f5 100755
+--- a/src/game/tc.c
++++ b/src/game/tc.c
+@@ -1,5 +1,6 @@
+ #include "game/tc.h"
+ 
++#include "flip/flip.h"
+ #include "game/highres_config.h"
+ 
+ /**
+@@ -283,7 +284,7 @@ void tc_draw(GameDrawInfo* draw_info)
+     }
+ 
+     // Make sure text conversation is currently active.
+-    if (!tc_active) {
++    if (!tc_active || flip_enabled()) { // Flip: conversation.c shows the replies
+         return;
+     }
+ 

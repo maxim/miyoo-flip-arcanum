@@ -1,0 +1,16 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/item_ui.h b/src/ui/item_ui.h
+index 45bf7179b577f15d2a27efb4322949a04f3f9902..d941ff73fe352094deda45e9825a12006d2ea4c1 100755
+--- a/src/ui/item_ui.h
++++ b/src/ui/item_ui.h
+@@ -8,6 +8,7 @@ bool item_ui_init(GameInitInfo* init_info);
+ void item_ui_exit(void);
+ void item_ui_activate(int64_t owner_obj, int64_t item_obj);
+ void item_ui_deactivate(void);
++int64_t item_ui_selected_item(void); // Flip: what the player is using
+ void item_ui_apply(TargetDescriptor* td);
+ 
+ #endif /* ARCANUM_UI_ITEM_UI_H_ */

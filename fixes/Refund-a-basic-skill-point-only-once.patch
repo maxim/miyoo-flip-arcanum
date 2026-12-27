@@ -1,0 +1,110 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:23 -0500
+Subject: [PATCH] Refund a basic skill point only once
+
+Removing a basic skill point could hang the character sheet. The
+loop kept writing the same value until the effective level changed.
+A modifier can keep that level fixed. Apply the decrement once and
+refund its cost once, as for technical skills.
+
+diff --git a/src/ui/skill_ui.c b/src/ui/skill_ui.c
+index a2a2daa2af2b5df1990cad204f78b81fb2981415..40e34bfd48eae9a5ed41e510ccc36211ac1026f0 100644
+--- a/src/ui/skill_ui.c
++++ b/src/ui/skill_ui.c
+@@ -815,7 +815,6 @@ void skill_ui_dec_skill(int64_t obj, int skill)
+ {
+     bool is_pc;
+     int base;
+-    int level;
+     int cost;
+     int points;
+ 
+@@ -857,28 +856,27 @@ void skill_ui_dec_skill(int64_t obj, int skill)
+     } else {
+         skill = GET_BASIC_SKILL(skill);
+         base = basic_skill_points_get(obj, skill);
+-        level = basic_skill_level(obj, skill);
+         cost = basic_skill_cost_dec(obj, skill);
+         points = stat_level_get(obj, STAT_UNSPENT_POINTS);
+ 
+-        // NOTE: This code is different from tech skills code path above.
+-        while (level == basic_skill_level(obj, skill)) {
+-            if (basic_skill_points_set(obj, skill, base - cost) != base - cost) {
+-                if (basic_skill_points_get(obj, skill) != 0) {
+-                    // NOTE: Verified against 0x57AF98-0x57AFA8 - original calls charedit_error_skill_at_min/zero unconditionally on the basic-skill failure path; transcription faithful.
+-                    charedit_error_skill_at_min();
+-                } else {
+-                    // NOTE: Same original path at 0x57AF9A/0x57B069 and 0x57AFA0; the is_pc/charedit checks are intentionally absent.
+-                    charedit_error_skill_is_zero();
+-                }
+-                return;
++        // The original went on until the level changed, but wrote the same
++        // points every time. While an effect or an ability holds the level,
++        // that never ended. One point is what was asked for.
++        if (basic_skill_points_set(obj, skill, base - cost) != base - cost) {
++            if (basic_skill_points_get(obj, skill) != 0) {
++                // NOTE: Verified against 0x57AF98-0x57AFA8 - original calls charedit_error_skill_at_min/zero unconditionally on the basic-skill failure path; transcription faithful.
++                charedit_error_skill_at_min();
++            } else {
++                // NOTE: Same original path at 0x57AF9A/0x57B069 and 0x57AFA0; the is_pc/charedit checks are intentionally absent.
++                charedit_error_skill_is_zero();
+             }
++            return;
++        }
+ 
+-            points = stat_base_set(obj, STAT_UNSPENT_POINTS, points + cost);
+-            if (is_pc && charedit_is_created()) {
+-                charedit_refresh();
+-                intgame_message_window_clear();
+-            }
++        stat_base_set(obj, STAT_UNSPENT_POINTS, points + cost);
++        if (is_pc && charedit_is_created()) {
++            charedit_refresh();
++            intgame_message_window_clear();
+         }
+     }
+ }
+diff --git a/tests/test_skill.c b/tests/test_skill.c
+index 7b943f4010ecedd6bd47f47ae6ec41a83b04dc94..5bb00cecf99c3efb7c8ac7f6e270bedd90d877d9 100644
+--- a/tests/test_skill.c
++++ b/tests/test_skill.c
+@@ -23,10 +23,13 @@
+ // four were confirmed byte-identical to CE's tables when this was written.
+ // Same method as random.c and stat.c.
+ 
++#include "game/obj.h"
+ #include "game/skill.h"
+ #include "game/stat.h"
+ 
++#include "obj_harness.h"
+ #include "test_harness.h"
++#include "ui/skill_ui.h"
+ 
+ // 0x5B6FA4, indexed by stat level - 1: the highest skill level each stat level
+ // permits. Read from the exe.
+@@ -287,8 +290,24 @@ TEST(training_price_rises_with_both_level_and_tier)
+     CHECK_INT(not_rising, 0);
+ }
+ 
++// A monster fights as well as it can whatever its points, so the level never
++// changed, and the original went on taking points back forever.
++TEST(taking_a_point_back_ends_when_the_level_stays)
++{
++    int64_t npc = obj_harness_create_proto(OBJ_TYPE_NPC);
++    obj_field_int32_set(npc, OBJ_F_CRITTER_FLAGS, OCF_MONSTER);
++    obj_arrayfield_int32_set(npc, OBJ_F_CRITTER_STAT_BASE_IDX, STAT_DEXTERITY, 12);
++    CHECK_INT(basic_skill_points_set(npc, BASIC_SKILL_MELEE, 2), 2);
++    CHECK_INT(stat_base_set(npc, STAT_UNSPENT_POINTS, 1), 1);
++    skill_ui_dec_skill(npc, BASIC_SKILL_MELEE);
++    CHECK_INT(basic_skill_points_get(npc, BASIC_SKILL_MELEE), 1);
++    CHECK_INT(stat_base_get(npc, STAT_UNSPENT_POINTS), 2);
++    obj_harness_destroy(npc);
++}
++
+ void test_skill_suite(void)
+ {
++    RUN(taking_a_point_back_ends_when_the_level_stays);
+     RUN(each_basic_skill_is_governed_by_the_stat_the_exe_says);
+     RUN(each_tech_skill_is_governed_by_the_stat_the_exe_says);
+     RUN(training_tiers_open_at_skill_levels_zero_one_nine_and_eighteen);

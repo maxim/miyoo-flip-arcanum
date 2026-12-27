@@ -1,0 +1,29 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/options_ui.c b/src/ui/options_ui.c
+index 198e9e4c0e49157a3ddf90b59cf8d367de93fde4..366fe31be8458862ce86cc6387c5725f237c6339 100755
+--- a/src/ui/options_ui.c
++++ b/src/ui/options_ui.c
+@@ -821,3 +821,20 @@ void options_ui_simultaneous_turns_set(int value)
+ {
+     settings_set_value(&settings, SIMULTANEOUS_TURNS_KEY, value);
+ }
++
++// Flip: see the header.
++int options_ui_controls_get(int* ids, int* rows, int max)
++{
++    int count = 0;
++    int index;
++
++    for (index = 0; index < MAX_CONTROLS && options_ui_started; index++) {
++        if (options_ui_controls[index].initialized && count < max) {
++            ids[count] = options_ui_controls[index].id;
++            rows[count] = index;
++            count++;
++        }
++    }
++
++    return count;
++}

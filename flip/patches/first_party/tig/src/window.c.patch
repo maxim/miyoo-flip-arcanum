@@ -1,0 +1,72 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/src/window.c b/first_party/tig/src/window.c
+index 7141266803519ac43b03688e6e7d2cd9f37d85f4..0fc6c8ec5b1bed792d610223f436bedc197c02b9 100755
+--- a/first_party/tig/src/window.c
++++ b/first_party/tig/src/window.c
+@@ -114,6 +114,19 @@ static TigRectListNode* tig_window_dirty_rects;
+ // 0x60F130
+ static tig_font_handle_t tig_window_modal_dialog_font;
+ 
++// Flip: see tig/window.h.
++static TigWindowLeftOutFunc tig_window_left_out_func;
++
++void tig_window_set_left_out_func(TigWindowLeftOutFunc func)
++{
++    tig_window_left_out_func = func;
++}
++
++bool tig_window_is_left_out(tig_window_handle_t window_handle)
++{
++    return tig_window_left_out_func != NULL && tig_window_left_out_func(window_handle);
++}
++
+ // 0x51CAD0
+ int tig_window_init(TigInitInfo* init_info)
+ {
+@@ -470,7 +483,8 @@ void tig_window_repaint_rect(TigRect* src_rect, TigVideoBuffer* dst_video_buffer
+         unsigned int window_index = tig_window_handle_to_index(window_handle);
+         TigWindow* win = &(windows[window_index]);
+ 
+-        if ((win->flags & TIG_WINDOW_HIDDEN) == 0) {
++        // Flip: as if they were hidden.
++        if ((win->flags & TIG_WINDOW_HIDDEN) == 0 && !tig_window_is_left_out(window_handle)) {
+             TigRectListNode* curr = head;
+             TigRectListNode* prev = NULL;
+ 
+@@ -1368,6 +1382,7 @@ int tig_window_get_at_position(int x, int y, tig_window_handle_t* window_handle_
+         // FIX (porting bug #359): the right and bottom edges are outside
+         // (0x51e6f3-0x51e702); CE counted the pixel past them as inside.
+         if ((win->flags & TIG_WINDOW_HIDDEN) == 0
++            && !tig_window_is_left_out(window_handle) // Flip: as if hidden.
+             && x >= win->frame.x
+             && y >= win->frame.y
+             && x < win->frame.x + win->frame.width
+@@ -1605,6 +1620,25 @@ int tig_window_modal_dialog(TigWindowModalDialogInfo* modal_info, TigWindowModal
+     return TIG_OK;
+ }
+ 
++// Flip: see tig/window.h.
++bool tig_window_modal_dialog_get(TigWindowModalDialogInfo* modal_info, tig_window_handle_t* window_handle)
++{
++    if (tig_window_modal_dialog_window_handle == TIG_WINDOW_HANDLE_INVALID) {
++        return false;
++    }
++
++    *modal_info = tig_window_modal_dialog_info;
++    *window_handle = tig_window_modal_dialog_window_handle;
++    return true;
++}
++
++// Flip: see tig/window.h.
++void tig_window_modal_dialog_answer(TigWindowModalDialogChoice choice)
++{
++    tig_message_modal_dialog_choice = choice;
++    tig_window_modal_dialog_close();
++}
++
+ // 0x51EBF0
+ bool tig_window_modal_dialog_message_filter(TigMessage* msg)
+ {

@@ -1,0 +1,16 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/combat.h b/src/game/combat.h
+index db03d25c1f2791182e5d6c4237b24b4171b415f7..cd7ba94f47cdbb5b11070fcf2cb084a769c6a97c 100755
+--- a/src/game/combat.h
++++ b/src/game/combat.h
+@@ -215,6 +215,7 @@ int combat_armor_expected_permille(int64_t weapon_obj, int64_t target_obj);
+ int combat_expected_attack_damage(int64_t attacker_obj, int64_t target_obj, int* chance_ptr);
+ int combat_weapon_swap_cost(int64_t obj);
+ bool combat_check_weapon_swap(int64_t obj, int64_t weapon_obj);
++int combat_weapon_swap_price(int64_t obj, int64_t weapon_obj); // Flip:
+ void combat_weapon_swap_left(int64_t obj, int64_t weapon_obj);
+ void combat_weapon_swap_entered(int64_t obj, int64_t weapon_obj);
+ int combat_action_points_per_turn(int64_t obj);

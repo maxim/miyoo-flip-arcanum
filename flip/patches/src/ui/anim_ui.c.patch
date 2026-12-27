@@ -1,0 +1,23 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/anim_ui.c b/src/ui/anim_ui.c
+index fdf9c93c945c62e8915194c38db30c42bbc1ba32..6f8440993caea80464a3a221e0fbd98b56d5d376 100755
+--- a/src/ui/anim_ui.c
++++ b/src/ui/anim_ui.c
+@@ -1,5 +1,6 @@
+ #include "ui/anim_ui.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/critter.h"
+ #include "game/gamelib.h"
+ #include "game/gfade.h"
+@@ -178,6 +179,7 @@ bool anim_ui_bkg_process_callback(TimeEvent* timeevent)
+                 slide_ui_start(SLIDE_UI_TYPE_DEATH);
+ 
+                 tig_debug_printf("DEATH: Resetting game!\n");
++                flip_menu_after_death(); // Flip:
+                 gamelib_reset();
+                 gameuilib_reset();
+                 mainmenu_ui_start(MM_TYPE_DEFAULT);

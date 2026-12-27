@@ -1,0 +1,16 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/scroll.c b/src/game/scroll.c
+index 920f31228dfa2b7e95d08b034617e09b48d9114a..d5afda3fbfc5457d1c56f9519e5b30994a62ccfc 100755
+--- a/src/game/scroll.c
++++ b/src/game/scroll.c
+@@ -13,7 +13,6 @@
+ #define SCROLL_DIAG_X 4
+ #define SCROLL_DIAG_Y 2
+ 
+-static void scroll_by(int64_t dx, int64_t dy);
+ static void scroll_origin_changed(int64_t loc);
+ static void scroll_speed_changed(void);
+ static bool scroll_cursor_art_set(tig_art_id_t art_id);

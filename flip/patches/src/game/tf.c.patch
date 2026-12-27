@@ -1,0 +1,101 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/tf.c b/src/game/tf.c
+index f85d5e30f441be94980d6ebcb26a81e3f8d0ae9a..9c7b72e7559f51779a7769ec1a8356f6d90d9722 100755
+--- a/src/game/tf.c
++++ b/src/game/tf.c
+@@ -1,5 +1,6 @@
+ #include "game/tf.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/gamelib.h"
+ #include "game/object.h"
+ 
+@@ -31,6 +32,7 @@ typedef struct TextFloaterList {
+     /* 0000 */ int64_t obj;
+     /* 0008 */ TextFloaterEntry* head;
+     /* 000C */ struct TextFloaterList* next;
++    SDL_Point shift; // Flip: keeps it on the screen, see `flip_float_shift`
+ } TextFloaterList;
+ 
+ static void tf_clear(void);
+@@ -38,6 +40,7 @@ static TextFloaterList* tf_list_create(void);
+ static void tf_list_destroy(TextFloaterList* list);
+ static void tf_list_free(TextFloaterList* node);
+ static void tf_list_get_rect(TextFloaterList* node, TigRect* rect);
++static void tf_keep_on_screen(TextFloaterList* list); // Flip:
+ static void tf_calc_rect(int64_t loc, int offset_x, int offset_y, TigRect* rect);
+ static TextFloaterEntry* tf_entry_create(void);
+ static void tf_entry_free(TextFloaterEntry* entry);
+@@ -372,6 +375,7 @@ void tf_ping(tig_timestamp_t timestamp)
+     prev_list = NULL;
+     list = tf_list_head;
+     while (list != NULL) {
++        tf_keep_on_screen(list); // Flip:
+         tf_list_get_rect(list, &list_rect);
+ 
+         // Process each entry in the current list.
+@@ -533,6 +537,8 @@ void tf_add(int64_t obj, int type, const char* str)
+     TextFloaterEntry* prev_entry;
+     TigRect rect;
+ 
++    flip_log_float(obj, str); // Flip:
++
+     // Find or create a text floater list for the object.
+     prev_list = NULL;
+     list = tf_list_head;
+@@ -626,6 +632,8 @@ void tf_notify_moved(int64_t obj, int64_t loc, int offset_x, int offset_y)
+ 
+     // Calculate the new screen rect.
+     tf_calc_rect(loc, offset_x, offset_y, &new_list_rect);
++    new_list_rect.x += list->shift.x; // Flip:
++    new_list_rect.y += list->shift.y; // Flip:
+ 
+     // Invalidate screen areas for each entry in both positions.
+     entry = list->head;
+@@ -801,6 +809,7 @@ TextFloaterList* tf_list_create(void)
+     list->obj = OBJ_HANDLE_NULL;
+     list->head = NULL;
+     list->next = NULL;
++    list->shift = (SDL_Point) { 0, 0 }; // Flip:
+ 
+     return list;
+ }
+@@ -856,6 +865,35 @@ void tf_list_get_rect(TextFloaterList* node, TigRect* rect)
+ 
+     // Calculate the screen rectangle.
+     tf_calc_rect(loc, offset_x, offset_y, rect);
++    rect->x += node->shift.x; // Flip:
++    rect->y += node->shift.y; // Flip:
++}
++
++// Flip: moves the box when its words would leave the screen, and draws both places again.
++void tf_keep_on_screen(TextFloaterList* list)
++{
++    TextFloaterEntry* entry;
++    TigRect before;
++    TigRect rect;
++    SDL_Point shift;
++    int width = 0;
++
++    for (entry = list->head; entry != NULL; entry = entry->next) {
++        width = SDL_max(width, entry->rect.width);
++    }
++
++    tf_list_get_rect(list, &before);
++    rect = before;
++    rect.x -= list->shift.x;
++    rect.y -= list->shift.y;
++    shift = flip_float_shift(list->obj, &rect, width);
++
++    if (shift.x != list->shift.x || shift.y != list->shift.y) {
++        list->shift = shift;
++        tf_list_get_rect(list, &rect);
++        tf_iso_invalidate_rect(&before);
++        tf_iso_invalidate_rect(&rect);
++    }
+ }
+ 
+ /**

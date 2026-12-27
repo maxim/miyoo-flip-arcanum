@@ -1,0 +1,67 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/skill_ui.c b/src/ui/skill_ui.c
+index 40e34bfd48eae9a5ed41e510ccc36211ac1026f0..175220d6978bbe0522bcecc48c6a04b77c548636 100644
+--- a/src/ui/skill_ui.c
++++ b/src/ui/skill_ui.c
+@@ -1,5 +1,6 @@
+ #include "ui/skill_ui.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/anim.h"
+ #include "game/combat.h"
+ #include "game/critter.h"
+@@ -236,7 +237,7 @@ void skill_ui_preprocess(int64_t obj, int type)
+             return;
+         }
+ 
+-        if (!inven_ui_is_created()) {
++        if (!inven_ui_is_created() && !flip_enabled()) { // Flip: flip/choosing.c opens instead
+             inven_ui_open(obj, OBJ_HANDLE_NULL, INVEN_UI_MODE_INVENTORY);
+         }
+         break;
+@@ -252,6 +253,42 @@ void skill_ui_preprocess(int64_t obj, int type)
+     }
+ }
+ 
++// Flip: the two rules for prowling above, asked beforehand.
++static bool skill_ui_prowl_starts_in_combat(int64_t obj)
++{
++    return !critter_is_concealed(obj) && combat_critter_is_combat_mode_active(obj);
++}
++
++bool skill_ui_prowl_is_refused(int64_t obj)
++{
++    return feature_enabled(FEATURE_PROWL_IN_COMBAT_MASTER_ONLY)
++        && skill_ui_prowl_starts_in_combat(obj)
++        && basic_skill_training_get(obj, BASIC_SKILL_PROWLING) < TRAINING_MASTER;
++}
++
++static int skill_ui_prowl_cost(int64_t obj)
++{
++    return feature_enabled(FEATURE_PROWL_IN_COMBAT_COSTS_AP)
++            && skill_ui_prowl_starts_in_combat(obj)
++            && combat_turn_based_is_active()
++        ? COMBAT_PROWL_COST
++        : 0;
++}
++
++// Flip: what the engine takes for a skill, by its number in this file.
++int skill_ui_cost(int64_t obj, int type)
++{
++    switch (skill_ui_skills[type]) {
++    case SKILL_PROWLING:
++        return skill_ui_prowl_cost(obj);
++    case SKILL_REPAIR:
++        // `skill_ui_apply` does it at once, and charges nothing.
++        return 0;
++    default:
++        return combat_skill_cost(obj, skill_ui_skills[type]);
++    }
++}
++
+ // 0x57A1A0
+ void skill_ui_cancel(void)
+ {

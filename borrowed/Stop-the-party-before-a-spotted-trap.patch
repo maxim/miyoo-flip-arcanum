@@ -1,0 +1,263 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:19 -0500
+Subject: [PATCH] Stop the party before a spotted trap
+
+Fallback paths could cross visible traps. Check the whole tile when
+choosing a route and recheck the next step in case the party has
+spotted a trap since. Use the mover's visibility check and keep
+adjacent interactions possible.
+
+See the licensed engine at 9e370473.
+
+Adapted under the Sustainable Use License 1.0:
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/04661238
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/9e370473
+
+Co-authored-by: cdomergue <8959036+cdomergue@users.noreply.github.com>
+
+diff --git a/src/game/anim.c b/src/game/anim.c
+index 4a8f9927f1b0f5092c1d4bfb85c11caee409da7e..893366955e600384395236e7ddc8dec838a84abf 100644
+--- a/src/game/anim.c
++++ b/src/game/anim.c
+@@ -5529,6 +5529,7 @@ bool anim_path_create(int64_t obj, int64_t from, int64_t to, AnimPath* path, uns
+         }
+ 
+         if (!tile_is_blocking(adjacent_loc, false)
++            && !(trap_party_mover(obj) && trap_known_at(obj, adjacent_loc))
+             && !object_traversal_is_blocked(obj, from, rot, path_translate_flags(flags), NULL)) {
+             from = adjacent_loc;
+         } else {
+@@ -5945,6 +5946,12 @@ bool anim_check_next_step(AnimRunInfo* run_info, int64_t obj, int64_t loc)
+         return false;
+     }
+ 
++    // The party may have spotted it
++    // since this route was computed.
++    if (trap_party_mover(obj) && trap_known_at(obj, adjacent_loc)) {
++        return true;
++    }
++
+     if (run_info->path.curr > run_info->path.max - 2) {
+         object_list_location(adjacent_loc, OBJ_TM_CRITTER, &objects);
+         node = objects.head;
+@@ -11131,7 +11138,8 @@ bool AGbeginAnimMove(AnimRunInfo* run_info)
+     object_set_current_aid(obj, art_id);
+ 
+     loc = obj_field_int64_get(obj, OBJ_F_LOCATION);
+-    if (!location_in_dir(loc, run_info->path.rotations[0], &next_loc)) {
++    if (!location_in_dir(loc, run_info->path.rotations[0], &next_loc)
++        || (trap_party_mover(obj) && trap_known_at(obj, next_loc))) {
+         return false;
+     }
+ 
+diff --git a/src/game/path.c b/src/game/path.c
+index 0e74c8bd7c9d2be665257c62c68d505be1d7d808..e94123fb650931d4c1277fc138115b30adf0b2df 100755
+--- a/src/game/path.c
++++ b/src/game/path.c
+@@ -263,7 +263,7 @@ int path_make_direct(PathCreateInfo* path_create_info)
+     int rot;
+     int64_t adjacent_loc;
+     bool is_window;
+-    int64_t trap_obj;
++    bool party = trap_party_mover(path_create_info->obj);
+ 
+     if (location_dist(path_create_info->from, path_create_info->to) > 32) {
+         return 0;
+@@ -285,6 +285,13 @@ int path_make_direct(PathCreateInfo* path_create_info)
+         path_create_info->rotations[idx] = (int8_t)rot;
+         location_in_dir(loc, rot, &adjacent_loc);
+ 
++        // Even the fallback through
++        // blockers must stop. An adjacent interaction omits its last step.
++        if ((path_create_info->flags & PATH_FLAG_0x0040) != 0 && party
++            && (adjacent_loc != path_create_info->to || !(path_create_info->flags & PATH_FLAG_0x0001))
++            && trap_known_at(path_create_info->obj, adjacent_loc)) {
++            break;
++        }
+         if ((path_create_info->flags & PATH_FLAG_0x0040) == 0) {
+             if (adjacent_loc != path_create_info->to
+                 || (path_create_info->flags & PATH_FLAG_0x0001) == 0) {
+@@ -301,9 +308,7 @@ int path_make_direct(PathCreateInfo* path_create_info)
+                     break;
+                 }
+ 
+-                trap_obj = get_trap_at_location(adjacent_loc);
+-                if (trap_obj != OBJ_HANDLE_NULL
+-                    && trap_is_spotted(path_create_info->obj, trap_obj)) {
++                if (trap_known_at(path_create_info->obj, adjacent_loc)) {
+                     break;
+                 }
+ 
+@@ -336,6 +341,7 @@ int path_make_direct(PathCreateInfo* path_create_info)
+ // 0x41F9F0
+ int path_make_astar(PathCreateInfo* path_create_info)
+ {
++    bool party = trap_party_mover(path_create_info->obj);
+     tig_timestamp_t timestamp;
+     bool v1 = false;
+     unsigned int flags;
+@@ -516,12 +522,12 @@ int path_make_astar(PathCreateInfo* path_create_info)
+             // Base movement cost.
+             int cost = 10;
+ 
+-            // Evade spotted traps.
+-            int64_t trap_obj = get_trap_at_location(adjacent_loc);
+-            if (trap_obj != OBJ_HANDLE_NULL) {
+-                if (trap_is_spotted(path_create_info->obj, trap_obj)) {
+-                    cost += 80;
++            if (trap_known_at(path_create_info->obj, adjacent_loc)) {
++                if (party && (adjacent_loc != path_create_info->to || !(path_create_info->flags & PATH_FLAG_0x0001))) {
++                    path_cost_tbl[neighbor_index] = -32768;
++                    continue;
+                 }
++                cost += 80;
+             }
+ 
+             if (is_window) {
+diff --git a/src/game/trap.c b/src/game/trap.c
+index cc67971a042bf13df186f0870018534e3e1f893c..f515f0016f0dca9685f182d504203ac10c7947ca 100755
+--- a/src/game/trap.c
++++ b/src/game/trap.c
+@@ -382,6 +382,29 @@ int trap_spot_difficulty(int64_t trap_obj)
+         : 0;
+ }
+ 
++// Party routes avoid spotted traps. Other critters still weigh the risk.
++bool trap_party_mover(int64_t obj)
++{
++    return obj != OBJ_HANDLE_NULL
++        && (obj_field_int32_get(obj, OBJ_F_TYPE) == OBJ_TYPE_PC
++            || critter_pc_leader_get(obj) != OBJ_HANDLE_NULL);
++}
++
++bool trap_known_at(int64_t obj, int64_t loc)
++{
++    ObjectList traps;
++    object_list_location(loc, OBJ_TM_TRAP, &traps);
++    bool found = false;
++    for (ObjectNode* node = traps.head; node != NULL; node = node->next) {
++        if (trap_is_spotted(obj, node->obj)) {
++            found = true;
++            break;
++        }
++    }
++    object_list_destroy(&traps);
++    return found;
++}
++
+ static bool trap_in_party(int64_t obj)
+ {
+     int64_t pc_obj = player_get_local_pc_obj();
+diff --git a/src/game/trap.h b/src/game/trap.h
+index e4497c1b6530f9d8a0f4dc376af2e69000bde4d7..c676889d5ba0455e17409f580a97dd693a8e795c 100755
+--- a/src/game/trap.h
++++ b/src/game/trap.h
+@@ -23,6 +23,8 @@ bool trap_timeevent_process(TimeEvent* timeevent);
+ int trap_type(int64_t obj);
+ bool trap_attempt_spot(int64_t pc_obj, int64_t trap_obj);
+ bool trap_is_spotted(int64_t pc_obj, int64_t trap_obj);
++bool trap_party_mover(int64_t obj);
++bool trap_known_at(int64_t obj, int64_t loc);
+ void trap_mark_known(int64_t pc_obj, int64_t trap_obj, int reason);
+ bool trap_use_on_obj(int64_t pc_obj, int64_t item_obj, int64_t target_obj);
+ bool trap_use_at_loc(int64_t pc_obj, int64_t item_obj, int64_t target_loc);
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 3fe7e335e0d789f033ec8ea1fe1d1e01c02ca6d7..6b5b90d2699f7cd17c81a489d2bc25e62e7486b0 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -630,6 +630,7 @@ set(ANIM_TEST_STATICS
+     # test_compare_fixes: the null returns (porting bugs #388, #389).
+     anim_cannot_open_portal
+     anim_can_jump_window
++    anim_check_next_step
+ )
+ set(ANIM_TEST_OBJ "${CMAKE_CURRENT_BINARY_DIR}/anim_globalized.o")
+ set(_anim_globalize_args "")
+diff --git a/tests/test_compare_fixes.c b/tests/test_compare_fixes.c
+index 2bdf88dfdcf50c3e423e41bfe586c324caf9d192..4ae124f1141fa6f8582c6284df26e80f62bbc489 100644
+--- a/tests/test_compare_fixes.c
++++ b/tests/test_compare_fixes.c
+@@ -853,6 +853,8 @@ static int wake_calls;
+ void __real_object_list_location(int64_t loc, unsigned int flags, ObjectList* list);
+ void __wrap_object_list_location(int64_t loc, unsigned int flags, ObjectList* list)
+ {
++    extern bool test_trap_tile(int64_t loc, ObjectList* list);
++    if (flags == OBJ_TM_TRAP && test_trap_tile(loc, list)) return;
+     if (sleeper == OBJ_HANDLE_NULL || flags != OBJ_TM_SCENERY) {
+         __real_object_list_location(loc, flags, list);
+         return;
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index b4501b762110988fec10968e39e98fcc2be15e90..a6fd56c010d9d44c25a8e41694a4093c778fbff7 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -301,8 +301,67 @@ TEST(a_separated_follower_is_hidden_until_its_map_returns)
+     obj_harness_destroy(pc_proto);
+ }
+ 
++static int64_t trap;
++static int64_t tile;
++bool anim_check_next_step(AnimRunInfo* run, int64_t obj, int64_t loc);
++
++bool test_trap_tile(int64_t loc, ObjectList* list)
++{
++    if (!trap) return false;
++    object_list_followers(actor, list);
++    if (loc == tile) {
++        list->head = object_node_create();
++        list->head->obj = trap;
++        list->head->next = NULL;
++    }
++    return true;
++}
++
++TEST(the_party_stops_before_a_known_trap_even_on_a_fallback_path)
++{
++    int64_t x, y;
++    location_limits_get(&x, &y);
++    location_limits_set(100, 100);
++    actor = living(OBJ_TYPE_PC);
++    int64_t follower = living(OBJ_TYPE_NPC);
++    critter_leader_set(follower, actor);
++    trap = obj_harness_create_proto(OBJ_TYPE_TRAP);
++    int8_t steps[64];
++    int64_t start = location_make(50, 50);
++    CHECK(location_in_dir(start, 3, &tile));
++    PathCreateInfo path = { actor, start, tile, 64, steps, PATH_FLAG_0x0040 | PATH_FLAG_0x0020, 0 };
++    CHECK_INT(path_make(&path), 1); // the trap is still hidden
++    obj_field_int32_set(trap, OBJ_F_FLAGS, OF_TRAP_SPOTTED);
++    AnimRunInfo run = { 0 };
++    run.path.max = 2;
++    run.path.rotations[0] = 3;
++    feature_override(FEATURE_TRAP_SPOTTING, false);
++    for (int i = 0; i < 2; i++) {
++        path.obj = i ? follower : actor;
++        CHECK(anim_check_next_step(&run, path.obj, start));
++        path.flags = PATH_FLAG_0x0040 | PATH_FLAG_0x0020;
++        CHECK_INT(path_make(&path), 0);
++        path.flags = PATH_FLAG_0x0040;
++        CHECK_INT(path_make(&path), 0); // A* cannot buy its way through
++        int64_t beyond;
++        CHECK(location_in_dir(tile, 3, &beyond));
++        path.to = beyond;
++        CHECK(path_make(&path) > 0);
++        CHECK(steps[0] != 3);
++        path.to = tile;
++    }
++    feature_clear_overrides();
++    obj_harness_destroy(trap);
++    trap = 0;
++    obj_harness_destroy(follower);
++    obj_harness_destroy(actor);
++    actor = 0;
++    location_limits_set(x, y);
++}
++
+ void test_imports_suite(void)
+ {
++    RUN(the_party_stops_before_a_known_trap_even_on_a_fallback_path);
+     RUN(a_separated_follower_is_hidden_until_its_map_returns);
+     RUN(dismissing_a_stale_familiar_keeps_the_last_companion);
+     RUN(an_empty_ammo_stack_is_not_an_ingredient);

@@ -1,0 +1,49 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/tb.c b/src/game/tb.c
+index 254a4f11c13e8ea7d63d68ae737b05287f112688..1f95f9f4f3d6758b1064235eec7a7f0e3da79f8a 100755
+--- a/src/game/tb.c
++++ b/src/game/tb.c
+@@ -1,5 +1,6 @@
+ #include "game/tb.h"
+ 
++#include "flip/flip.h"
+ #include "game/gamelib.h"
+ #include "game/highres_config.h"
+ #include "game/object.h"
+@@ -347,7 +348,7 @@ void tb_ping(tig_timestamp_t timestamp)
+         // Check if the bubble has expired.
+         if ((tb_text_bubbles[idx].flags & TEXT_BUBBLE_IN_USE) != 0
+             && (tb_text_bubbles[idx].flags & TEXT_BUBBLE_PERMANENT) == 0
+-            && tig_timer_between(tb_text_bubbles[idx].timestamp, timestamp) > tb_text_bubbles[idx].duration) {
++            && tig_timer_between(tb_text_bubbles[idx].timestamp, timestamp) > flip_speech_duration(idx, tb_text_bubbles[idx].duration)) { // Flip:
+             // Retrive and invalidate text bubble screen rectangle.
+             tb_get_rect(&(tb_text_bubbles[idx]), &rect);
+             tb_iso_window_invalidate_rect(&rect);
+@@ -372,7 +373,7 @@ void tb_draw(GameDrawInfo* draw_info)
+     TigRect src_rect;
+ 
+     // Ensure text bubble rendering is enabled.
+-    if (!tb_enabled) {
++    if (!tb_enabled || flip_enabled()) { // Flip: speech.c draws them
+         return;
+     }
+ 
+@@ -446,6 +447,7 @@ void tb_add(int64_t obj, int type, const char* str)
+ 
+     // Mark the object as having a text bubble.
+     object_flags_set(obj, OF_TEXT);
++    flip_speech_show((int)(tb - tb_text_bubbles), obj, type, str); // Flip:
+ 
+     // Invalidate the screen rect as dirty.
+     tb_get_rect(tb, &dirty_rect);
+@@ -568,6 +570,7 @@ void tb_remove_internal(TextBubble* tb)
+     // Reset the text bubble's properties.
+     tb->flags = 0;
+     tb->obj = OBJ_HANDLE_NULL;
++    flip_speech_hide((int)(tb - tb_text_bubbles)); // Flip:
+ }
+ 
+ /**

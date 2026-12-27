@@ -1,0 +1,433 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:19 -0500
+Subject: [PATCH] Pay for throws only when the item leaves
+
+A cancelled throw could cost an item or points. Check the target,
+ownership and ability to throw again at release. Return only a
+detached item still owned by the thrower, including NPCs.
+
+Adapt the equipped dagger checks in Renaissance to other throws.
+Here an item may already be out of its slot. Check its owner and
+remove it only if needed.
+
+Charge at release. A second click could interrupt the animation
+before its last step and make the throw free. A script veto now
+goes through the same cleanup.
+
+Artem Sylchuk credits the CE Restored changelog for the report.
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/a60714dc
+Christophe Domergue
+https://github.com/adraenor/arcanum-modern/commit/c689dc8e
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+Co-authored-by: Christophe Domergue <domergue.christophe@gmail.com>
+
+diff --git a/src/game/anim.c b/src/game/anim.c
+index f98cb8764aebdf707d6ff8c953d0b6ea543cc384..4a8f9927f1b0f5092c1d4bfb85c11caee409da7e 100644
+--- a/src/game/anim.c
++++ b/src/game/anim.c
+@@ -21,6 +21,7 @@
+ #include "game/mt_item.h"
+ #include "game/multiplayer.h"
+ #include "game/object.h"
++#include "game/obj_pool.h"
+ #include "game/path.h"
+ #include "game/player.h"
+ #include "game/portal.h"
+@@ -8432,24 +8433,33 @@ bool anim_throw_item(AnimRunInfo* run_info)
+         return false;
+     }
+ 
+-    if (target_obj != OBJ_HANDLE_NULL) {
+-        if (target_obj == -1) {
+-            target_obj = OBJ_HANDLE_NULL;
+-        }
+-    } else {
+-        if (target_loc == 0) {
+-            return false;
+-        }
+-    }
+-
+-    if ((obj_field_int32_get(item_obj, OBJ_F_FLAGS) & (OF_DESTROYED | OF_OFF)) != 0) {
++    // A stale target must not turn into a throw at the ground.
++    if ((target_obj == OBJ_HANDLE_NULL && target_loc == 0)
++        || !obj_handle_is_valid(target_obj)
++        || (target_obj != OBJ_HANDLE_NULL
++            && (obj_field_int32_get(target_obj, OBJ_F_FLAGS) & (OF_DESTROYED | OF_OFF)) != 0)) {
+         return false;
+     }
+ 
+-    combat_throw(source_obj, item_obj, target_obj, target_loc, hit_loc);
++    if (item_obj == OBJ_HANDLE_NULL || !obj_handle_is_valid(item_obj)
++        || (obj_field_int32_get(item_obj, OBJ_F_FLAGS) & (OF_DESTROYED | OF_OFF)) != 0) {
++        return false;
++    }
++
++    // The throw may no longer be allowed by the release frame.
++    if (combat_throw_refused(source_obj)
++        || !combat_throw(source_obj, item_obj, target_obj, target_loc, hit_loc)) {
++        return false;
++    }
+ 
+     run_info->cur_stack_data->params[AGDATA_SCRATCH_OBJ].obj = OBJ_HANDLE_NULL;
+ 
++    // Charge at release. Movement or another click can cut the animation short.
++    int cost = combat_throw_cost_for(player_is_local_pc_obj(run_info->anim_obj));
++    if (cost != 0) {
++        combat_consume_action_points(source_obj, cost);
++    }
++
+     return true;
+ }
+ 
+@@ -8752,14 +8762,34 @@ bool anim_cleanup_stunned(AnimRunInfo* run_info)
+     return true;
+ }
+ 
++// Only recover a detached item. Throws
++// from a menu may never have left their slot, and scripts can move them.
++static void anim_return_throw(int64_t obj, int64_t item)
++{
++    int64_t owner;
++    if (obj == OBJ_HANDLE_NULL || item == OBJ_HANDLE_NULL
++        || (tig_net_is_active() && !tig_net_is_host())
++        || !obj_handle_is_valid(item)
++        || (obj_field_int32_get(item, OBJ_F_FLAGS) & OF_DESTROYED) != 0
++        || !item_parent(item, &owner) || owner != obj
++        || item_inventory_location_get(item) != -1) {
++        return;
++    }
++
++    int slot = item_find_free_inv_loc_for_insertion(item, obj);
++    if (slot != -1) {
++        item_insert(item, obj, slot);
++    } else {
++        item_drop_at_loc(item, obj_field_int64_get(obj, OBJ_F_LOCATION));
++    }
++}
++
+ // 0x42B440
+ bool anim_cleanup_throw_item(AnimRunInfo* run_info)
+ {
+     int64_t obj;
+     int obj_type;
+     tig_art_id_t art_id;
+-    int64_t item_obj;
+-    int inventory_location;
+ 
+     if (map_is_clearing_objects()) {
+         return true;
+@@ -8795,20 +8825,7 @@ bool anim_cleanup_throw_item(AnimRunInfo* run_info)
+ 
+         anim_set_obj_offset(obj, 0, 0);
+ 
+-        if (obj_type == OBJ_TYPE_PC) {
+-            item_obj = run_info->cur_stack_data->params[AGDATA_SCRATCH_OBJ].obj;
+-            if (item_obj != OBJ_HANDLE_NULL) {
+-                if (!tig_net_is_active()
+-                    || tig_net_is_host()) {
+-                    inventory_location = item_find_free_inv_loc_for_insertion(item_obj, obj);
+-                    if (inventory_location != -1) {
+-                        item_insert(item_obj, obj, inventory_location);
+-                    } else {
+-                        item_drop_at_loc(item_obj, obj_field_int64_get(obj, OBJ_F_LOCATION));
+-                    }
+-                }
+-            }
+-        }
++        anim_return_throw(obj, run_info->cur_stack_data->params[AGDATA_SCRATCH_OBJ].obj);
+     }
+ 
+     if (tig_net_is_active()
+@@ -14066,13 +14083,11 @@ bool anim_spend_action_points(AnimRunInfo* run_info)
+         return false;
+     }
+ 
+-    // CE (real-time session C): a throw pays through `combat_throw_cost_for`,
+-    // which the real-time budget reads too. The same numbers as below, and the
+-    // same test of who is exempt - the run's own object, as the original asks.
++    // A throw has paid already, in `anim_throw_item`. One that was called
++    // off costs nothing.
+     if (run_info->cur_stack_data != NULL
+         && run_info->cur_stack_data->type == AG_THROW_ITEM) {
+-        int cost = combat_throw_cost_for(player_is_local_pc_obj(run_info->anim_obj));
+-        return cost == 0 || combat_consume_action_points(obj, cost);
++        return true;
+     }
+ 
+     // UAP (0x4332C0, 0x4332C2): the local PC stops being exempt, and the cost
+@@ -15065,7 +15080,8 @@ bool anim_goal_throw_item_aimed(int64_t obj, int64_t item_obj, int64_t target_lo
+ // target slot and hands it to `combat_throw`.
+ bool anim_goal_throw_item_at_obj(int64_t obj, int64_t item_obj, int64_t target_obj, int hit_loc)
+ {
+-    if (target_obj == OBJ_HANDLE_NULL) {
++    if (target_obj == OBJ_HANDLE_NULL || !obj_handle_is_valid(target_obj)) {
++        anim_return_throw(obj, item_obj);
+         return false;
+     }
+ 
+@@ -15079,15 +15095,10 @@ static bool anim_goal_throw_item_build(int64_t obj, int64_t item_obj, int64_t ta
+ 
+     ASSERT(item_obj != OBJ_HANDLE_NULL); // itemObj != OBJ_HANDLE_NULL
+ 
+-    if (!anim_can_start_goal(obj, 0)) {
+-        return false;
+-    }
+-
+-    if (item_obj == OBJ_HANDLE_NULL) {
+-        return false;
+-    }
+-
+-    if (!anim_goal_data_init_no_interrupt(&goal_data, obj, AG_THROW_ITEM)) {
++    if (!anim_can_start_goal(obj, 0) || item_obj == OBJ_HANDLE_NULL
++        || combat_throw_refused(obj)
++        || !anim_goal_data_init_no_interrupt(&goal_data, obj, AG_THROW_ITEM)) {
++        anim_return_throw(obj, item_obj);
+         return false;
+     }
+ 
+@@ -15106,15 +15117,10 @@ static bool anim_goal_throw_item_build(int64_t obj, int64_t item_obj, int64_t ta
+         goal_data.params[AGDATA_SCRATCH_VAL3].data = hit_loc;
+     }
+ 
+-    if (anim_is_current_goal(obj, &goal_data)) {
+-        return false;
+-    }
+-
+-    if (!anim_interrupt_all_goals_of_obj(obj, 3, false, false)) {
+-        return false;
+-    }
+-
+-    if (!anim_goal_add(&goal_data, &anim_scratch_goal_id)) {
++    if (anim_is_current_goal(obj, &goal_data)
++        || !anim_interrupt_all_goals_of_obj(obj, 3, false, false)
++        || !anim_goal_add(&goal_data, &anim_scratch_goal_id)) {
++        anim_return_throw(obj, item_obj);
+         return false;
+     }
+ 
+diff --git a/src/game/combat.c b/src/game/combat.c
+index e4d67835b434cb9c9df57c3eb52c9503cad58378..f2deb9cf52a67c6fbef543680470b720f91e64d8 100644
+--- a/src/game/combat.c
++++ b/src/game/combat.c
+@@ -1608,14 +1608,22 @@ void combat_attack_weapon_wear(int64_t attacker_obj, int64_t target_obj, int hit
+ }
+ 
+ // 0x4B3C00
+-void combat_throw(int64_t attacker_obj, int64_t weapon_obj, int64_t target_obj, int64_t target_loc, int hit_loc)
++bool combat_throw(int64_t attacker_obj, int64_t weapon_obj, int64_t target_obj, int64_t target_loc, int hit_loc)
+ {
+     int64_t attacker_loc;
+     CombatContext combat;
+ 
+     attacker_loc = obj_field_int64_get(attacker_obj, OBJ_F_LOCATION);
+-    if (obj_field_int32_get(attacker_obj, OBJ_F_TYPE) != OBJ_TYPE_PC) {
++    // Check ownership even if the throw already took the weapon out of its slot.
++    int64_t owner;
++    if (!item_parent(weapon_obj, &owner) || owner != attacker_obj) {
++        return false;
++    }
++    if (item_inventory_location_get(weapon_obj) != -1) {
+         item_remove(weapon_obj);
++        if (item_inventory_location_get(weapon_obj) != -1) {
++            return false;
++        }
+     }
+ 
+     if (object_script_execute(attacker_obj, weapon_obj, target_obj, SAP_THROW, 0)) {
+@@ -1633,10 +1641,11 @@ void combat_throw(int64_t attacker_obj, int64_t weapon_obj, int64_t target_obj,
+         object_flags_set(weapon_obj, OF_OFF);
+         object_drop(weapon_obj, attacker_loc);
+         combat_attack(&combat);
+-    } else {
+-        object_drop(weapon_obj, attacker_loc);
+-        item_transfer(weapon_obj, attacker_obj);
++        return true;
+     }
++
++    // A script veto leaves the item for normal throw cleanup, with no AP due.
++    return false;
+ }
+ 
+ // 0x4B3D50
+diff --git a/src/game/combat.h b/src/game/combat.h
+index 0cdd44b36d55887fd0a2f06d23af2f9393b5d9cb..db03d25c1f2791182e5d6c4237b24b4171b415f7 100755
+--- a/src/game/combat.h
++++ b/src/game/combat.h
+@@ -111,7 +111,7 @@ void combat_observer_snapshot_obj(int64_t obj);
+ bool combat_projectile_arrive(int64_t attacker_obj, int64_t target_obj, int64_t target_loc, int64_t projectile_obj, int range, int64_t cur_loc, int64_t a7);
+ int combat_attack(CombatContext* combat);
+ void combat_attack_weapon_wear(int64_t attacker_obj, int64_t target_obj, int hit_loc);
+-void combat_throw(int64_t attacker_obj, int64_t weapon_obj, int64_t target_obj, int64_t target_loc, int hit_loc);
++bool combat_throw(int64_t attacker_obj, int64_t weapon_obj, int64_t target_obj, int64_t target_loc, int hit_loc);
+ bool combat_critter_is_combat_mode_active(int64_t obj);
+ bool combat_can_exit_combat_mode(int64_t obj);
+ void combat_critter_deactivate_combat_mode(int64_t obj);
+diff --git a/src/game/rt_budget.c b/src/game/rt_budget.c
+index 39f5ba7a7b7615658dea1689efd6ffd6f3a23524..69db20e96f575c3cdf619ba683a82b0b0e1390af 100644
+--- a/src/game/rt_budget.c
++++ b/src/game/rt_budget.c
+@@ -243,7 +243,7 @@ static int rt_budget_action_points(int64_t obj, RtBudgetCategory category, int s
+     int skill, int64_t spell_source_obj)
+ {
+     // The costs turn-based charges: `combat_attack_cost` in AGbeginAnimAttack,
+-    // `combat_throw_cost` in the throw goal's last node (session C, zsogg's
++    // `combat_throw_cost` where the throw goal lets go (session C, zsogg's
+     // option 1: whatever turn-based charges, so a change there moves both),
+     // `combat_skill_cost` in `anim_run_skill_invocation`, and `combat_cast_cost`
+     // in `anim_pay_spell_cost`.
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 8f2f9f3773df87a3ae568f40d939ea3c8991f2d3..3fe7e335e0d789f033ec8ea1fe1d1e01c02ca6d7 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1305,6 +1305,13 @@ target_link_options(arcanum-tests PRIVATE
+     "-Wl,--wrap=tile_art_id_at"
+     # test_compare_fixes: no slot dump from the null asserts (#388, #389).
+     "-Wl,--wrap=anim_stats"
++    "-Wl,--wrap=object_script_execute"
++    "-Wl,--wrap=item_remove"
++    "-Wl,--wrap=item_transfer"
++    "-Wl,--wrap=object_drop"
++    "-Wl,--wrap=object_set_current_aid"
++    "-Wl,--wrap=object_set_offset"
++    "-Wl,--wrap=item_find_free_inv_loc_for_insertion"
+     "-Wl,--wrap=object_list_vicinity"
+     "-Wl,--wrap=ai_is_fighting"
+     "-Wl,--wrap=item_gold_transfer"
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index 9ca8d52a313a2c5b899444398f02ebfd95b9385b..812b33fc066c77d25869a97916e2dabf279d0bc2 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -101,7 +101,128 @@ TEST(a_dead_target_and_our_own_follower_do_not_lock_combat)
+     actor = 0;
+ }
+ 
++void __real_object_set_current_aid(int64_t obj, tig_art_id_t aid);
++void __wrap_object_set_current_aid(int64_t obj, tig_art_id_t aid)
++{
++    if (!actor || actor != obj) __real_object_set_current_aid(obj, aid);
++}
++
++void __real_object_set_offset(int64_t obj, int x, int y);
++void __wrap_object_set_offset(int64_t obj, int x, int y)
++{
++    if (!actor || actor != obj) __real_object_set_offset(obj, x, y);
++}
++
++int __real_item_find_free_inv_loc_for_insertion(int64_t item, int64_t owner);
++int __wrap_item_find_free_inv_loc_for_insertion(int64_t item, int64_t owner)
++{
++    return actor && actor == owner ? 0 : __real_item_find_free_inv_loc_for_insertion(item, owner);
++}
++
++static int64_t vetoed;
++static int removals;
++static int scripts;
++
++bool __real_object_script_execute(int64_t source, int64_t obj, int64_t target, int event, int arg);
++bool __wrap_object_script_execute(int64_t source, int64_t obj, int64_t target, int event, int arg)
++{
++    if (vetoed && obj == vetoed && event == SAP_THROW) {
++        scripts++;
++        return false;
++    }
++    return __real_object_script_execute(source, obj, target, event, arg);
++}
++
++void __real_item_remove(int64_t item);
++void __wrap_item_remove(int64_t item)
++{
++    if (vetoed && item == vetoed) removals++;
++    else __real_item_remove(item);
++}
++
++void __real_object_drop(int64_t item, int64_t loc);
++void __wrap_object_drop(int64_t item, int64_t loc)
++{
++    if (!vetoed || item != vetoed) __real_object_drop(item, loc);
++}
++
++bool __real_item_transfer(int64_t item, int64_t owner);
++bool __wrap_item_transfer(int64_t item, int64_t owner)
++{
++    return (vetoed && item == vetoed) || __real_item_transfer(item, owner);
++}
++
++TEST(a_cancelled_throw_returns_one_item_without_spending_ap)
++{
++    feature_override(FEATURE_UAP_FIXES, true);
++    feature_override(FEATURE_EXERTION, true);
++    AnimGoalNode* goal = anim_goal_nodes[AG_THROW_ITEM];
++    for (int i = 0; i < 2; i++) {
++        actor = living(i ? OBJ_TYPE_NPC : OBJ_TYPE_PC);
++        int64_t item = obj_harness_create_proto(OBJ_TYPE_WEAPON);
++        obj_field_int32_set(item, OBJ_F_FLAGS, OF_INVENTORY);
++        obj_field_handle_set(item, OBJ_F_ITEM_PARENT, actor);
++        obj_field_int32_set(item, OBJ_F_ITEM_INV_LOCATION, -1);
++        AnimRunInfo run = { 0 };
++        run.anim_obj = actor;
++        run.params[0].obj = actor;
++        run.cur_stack_data = run.goals;
++        run.goals[0].type = AG_THROW_ITEM;
++        run.goals[0].params[AGDATA_SCRATCH_OBJ].obj = item;
++        ObjectNode node = { 0 };
++        node.obj = actor;
++        combat_whos_turn_node = &node;
++        combat_turn_based_active = true;
++        combat_action_points = 10;
++        goal->subnodes[8].func(&run);
++        CHECK_INT(combat_action_points, 10);
++        // `anim_throw_item` was paid as it let go, so the end is free.
++        run.goals[0].params[AGDATA_SCRATCH_OBJ].obj = OBJ_HANDLE_NULL;
++        goal->subnodes[8].func(&run);
++        CHECK_INT(combat_action_points, 10);
++        run.goals[0].params[AGDATA_SCRATCH_OBJ].obj = item;
++        run.params[1].obj = item;
++        run.goals[0].params[AGDATA_TARGET_TILE].loc = 1;
++        vetoed = item;
++        scripts = removals = 0;
++        combat_action_points = 0;
++        CHECK(!goal->subnodes[6].func(&run));
++        CHECK(run.goals[0].params[AGDATA_SCRATCH_OBJ].obj == item);
++        CHECK_INT(scripts, 0);
++        combat_action_points = 10;
++        run.goals[0].params[AGDATA_SCRATCH_OBJ].obj = item;
++        run.goals[0].params[AGDATA_TARGET_OBJ].obj = -1;
++        CHECK(!goal->subnodes[6].func(&run));
++        CHECK_INT(scripts, 0);
++        run.goals[0].params[AGDATA_TARGET_OBJ].obj = OBJ_HANDLE_NULL;
++        CHECK(!goal->subnodes[6].func(&run));
++        CHECK(run.goals[0].params[AGDATA_SCRATCH_OBJ].obj == item);
++        CHECK_INT(removals, 0);
++        CHECK_INT(scripts, 1);
++        CHECK_INT(combat_action_points, 10);
++        vetoed = 0;
++        run.goals[0].params[AGDATA_SCRATCH_OBJ].obj = item;
++        combat_turn_based_active = false;
++        combat_whos_turn_node = NULL;
++        combat_action_points = 0;
++        obj_field_int32_set(actor, OBJ_F_CRITTER_FLAGS, OCF_STUNNED);
++        CHECK(!anim_goal_throw_item_at_obj(actor, item, OBJ_HANDLE_NULL, 0));
++        CHECK_INT(obj_field_int32_get(actor, OBJ_F_CRITTER_INVENTORY_NUM), 1);
++        CHECK(!anim_goal_throw_item(actor, item, 1));
++        CHECK_INT(obj_field_int32_get(actor, OBJ_F_CRITTER_INVENTORY_NUM), 1);
++        goal->subnodes[14].func(&run);
++        CHECK_INT(obj_field_int32_get(actor, OBJ_F_CRITTER_INVENTORY_NUM), 1);
++        goal->subnodes[14].func(&run);
++        CHECK_INT(obj_field_int32_get(actor, OBJ_F_CRITTER_INVENTORY_NUM), 1);
++        obj_harness_destroy(item);
++        obj_harness_destroy(actor);
++        actor = 0;
++    }
++    feature_clear_overrides();
++}
++
+ void test_imports_suite(void)
+ {
++    RUN(a_cancelled_throw_returns_one_item_without_spending_ap);
+     RUN(a_dead_target_and_our_own_follower_do_not_lock_combat);
+ }

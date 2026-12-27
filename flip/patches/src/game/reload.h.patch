@@ -1,0 +1,21 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/reload.h b/src/game/reload.h
+index 6c6148e765785a810ccb0f3235c95d446d150754..d4c03977a5e1bb4ff2d30bc2b90ed894a5c412b1 100644
+--- a/src/game/reload.h
++++ b/src/game/reload.h
+@@ -81,6 +81,12 @@ bool reload_fire(int64_t critter_obj, int64_t weapon_obj);
+ // or began a real-time reload.
+ bool reload_command(int64_t critter_obj);
+ 
++// Flip: whether that command has work to do on the wielded gun, a jam or a shot
++// to load, and how many action points of that work are left. Any number of them
++// is a start.
++bool reload_has_work(int64_t critter_obj);
++int reload_work_left(int64_t critter_obj);
++
+ // The real-time budget's answer to a reload begun with
+ // `rt_budget_begin_standing_action`: its time passed with the player standing
+ // (`completed`) - the shot is loaded now - or it was cancelled by a step or by

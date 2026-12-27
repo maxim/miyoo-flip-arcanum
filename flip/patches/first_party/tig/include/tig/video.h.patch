@@ -1,0 +1,42 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/include/tig/video.h b/first_party/tig/include/tig/video.h
+index bf032a8a3411afbbfc2895a62f961c2235c8bbc3..c5e7813c975358e0c79e71e0d243a14c6088a64c 100755
+--- a/first_party/tig/include/tig/video.h
++++ b/first_party/tig/include/tig/video.h
+@@ -105,6 +105,33 @@ typedef struct TigVideoBufferSaveToBmpInfo {
+     /* 010C */ TigRect* rect;
+ } TigVideoBufferSaveToBmpInfo;
+ 
++// Flip: shows a part of the game's picture on a screen of another size, with
++// something drawn on top. Without one, the picture fills the window as it always
++// did.
++typedef struct TigVideoPresenter {
++    // The screen's own size.
++    int width;
++    int height;
++
++    // Before every flip: which part of the game's picture to show now. Returns
++    // whether what's drawn on top changed since the last flip.
++    bool (*prepare)(SDL_FRect* view);
++
++    // Which texture to draw instead of the game's picture, and which part of it, when the
++    // view is given. For scaling it better than the renderer can.
++    SDL_Texture* (*enlarge)(SDL_Renderer* renderer, SDL_Texture* picture, SDL_FRect* view);
++
++    // Draws on top, in the screen's own pixels.
++    void (*draw)(SDL_Renderer* renderer);
++
++    // How much the picture's dark tones are made brighter, without the bright ones.
++    // 0 leaves it as it is, at 1 the darkest are twice as bright.
++    float (*lift)(void);
++} TigVideoPresenter;
++
++// Call it before `tig_init`.
++void tig_video_set_presenter(const TigVideoPresenter* presenter);
++
+ int tig_video_init(TigInitInfo* init_info);
+ void tig_video_exit(void);
+ int tig_video_window_get(SDL_Window** window_ptr);

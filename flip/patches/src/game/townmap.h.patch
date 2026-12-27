@@ -1,0 +1,18 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/townmap.h b/src/game/townmap.h
+index da3cfd99486bd262e5fe8b102cb137efc65d6afc..e860b9af5131c434b723bf166527ce1a10d5578f 100755
+--- a/src/game/townmap.h
++++ b/src/game/townmap.h
+@@ -38,4 +38,9 @@ bool townmap_set_known(int map, bool known);
+ bool townmap_tile_blit_info(int map, int index, TigVideoBufferBlitInfo* vb_blit_info);
+ bool townmap_is_waitable(int map);
+ 
++// Flip: whether the game has a picture of this tile, and a number that changes
++// with what the player knows of the town.
++bool townmap_tile_has_picture(int map, int index);
++unsigned int townmap_known_mark(int map);
++
+ #endif /* ARCANUM_GAME_TOWNMAP_H_ */

@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:19 -0500
+Subject: [PATCH] Ignore empty ammunition when crafting
+
+A schematic could accept an empty stack as an ingredient. Skip empty
+stacks only for schematic searches. Adapt Artem Sylchuk's check
+in the crafting screen to the engine lookup. He credits the CE
+Restored changelog for the report.
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/f49bba45
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+
+diff --git a/src/game/item.c b/src/game/item.c
+index 6fd6aeb89ade6596d42ff6ff75f1175f9b0ee27e..ab61cc1abe708c6a3c81e5b1c7b572fa075a299a 100644
+--- a/src/game/item.c
++++ b/src/game/item.c
+@@ -1222,6 +1222,11 @@ int64_t item_find_by_proto(int64_t parent_obj, int64_t item_prototype_obj, unsig
+             continue;
+         }
+ 
++        // Schematic searches (0x7) need a usable round, not an empty stack.
++        if (flags == 0x7 && obj_field_int32_get(item_obj, OBJ_F_TYPE) == OBJ_TYPE_AMMO
++            && obj_field_int32_get(item_obj, OBJ_F_AMMO_QUANTITY) <= 0) {
++            continue;
++        }
+         if ((flags & 0x04) != 0) {
+             if (obj_field_int32_get(item_obj, OBJ_F_DESCRIPTION) != obj_field_int32_get(item_prototype_obj, OBJ_F_DESCRIPTION)) {
+                 continue;
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index 812b33fc066c77d25869a97916e2dabf279d0bc2..db9ad0fd48e8fa37058ce9f4999eda48e5ba8707 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -221,8 +221,29 @@ TEST(a_cancelled_throw_returns_one_item_without_spending_ap)
+     feature_clear_overrides();
+ }
+ 
++TEST(an_empty_ammo_stack_is_not_an_ingredient)
++{
++    int64_t pc = living(OBJ_TYPE_PC);
++    int64_t proto = obj_harness_create_proto(OBJ_TYPE_AMMO);
++    int64_t item;
++    test_obj_find_move_off = true;
++    obj_create_inst(proto, 1, &item);
++    test_obj_find_move_off = false;
++    obj_arrayfield_obj_set(pc, OBJ_F_CRITTER_INVENTORY_LIST_IDX, 0, item);
++    obj_field_int32_set(pc, OBJ_F_CRITTER_INVENTORY_NUM, 1);
++    obj_field_int32_set(item, OBJ_F_AMMO_QUANTITY, 1);
++    CHECK(item_find_by_proto(pc, proto, 7) == item);
++    obj_field_int32_set(item, OBJ_F_AMMO_QUANTITY, 0);
++    CHECK(item_find_by_proto(pc, proto, 7) == OBJ_HANDLE_NULL);
++    CHECK(item_find_by_proto(pc, proto, 0) == item);
++    obj_harness_destroy(item);
++    obj_harness_destroy(proto);
++    obj_harness_destroy(pc);
++}
++
+ void test_imports_suite(void)
+ {
++    RUN(an_empty_ammo_stack_is_not_an_ingredient);
+     RUN(a_cancelled_throw_returns_one_item_without_spending_ap);
+     RUN(a_dead_target_and_our_own_follower_do_not_lock_combat);
+ }

@@ -1,0 +1,18 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/anim.h b/src/game/anim.h
+index 6553b2c25e6640950d6edbb1f9ce6c66de8cbc1c..156d1d92094e421f800863863058f76089cec197 100755
+--- a/src/game/anim.h
++++ b/src/game/anim.h
+@@ -88,6 +88,9 @@ bool anim_eye_candy_interrupt(int64_t obj, tig_art_id_t eye_candy_id, int mt_id)
+ bool anim_eye_candy_is_active(int64_t obj, tig_art_id_t eye_candy_id, int mt_id);
+ int anim_path_length_to_tile(int64_t a1, int64_t a2);
+ int anim_straight_path_length_to_tile(int64_t a1, int64_t a2);
++bool anim_is_open_to(int64_t obj, int64_t loc, int64_t target_obj); // Flip:
++// Flip: that way itself, and not only its length.
++int anim_path_directions(int64_t obj, int64_t to, int8_t* directions, int size);
+ bool anim_path_create(int64_t obj, int64_t from, int64_t to, AnimPath* path, unsigned int flags);
+ bool anim_advance_stun_goal(int64_t obj);
+ void anim_goal_reset_position_mp(AnimID* anim_id, int64_t obj, int64_t loc, tig_art_id_t art_id, unsigned int flags, int offset_x, int offset_y);

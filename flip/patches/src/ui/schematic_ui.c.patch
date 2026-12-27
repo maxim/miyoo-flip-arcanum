@@ -1,0 +1,137 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/schematic_ui.c b/src/ui/schematic_ui.c
+index 2d8f6cced61cd97bc4bc3e642abec06d341dc7d2..ad8e19f65610b4dbe7a3bde1876519bc5f9ad573 100755
+--- a/src/ui/schematic_ui.c
++++ b/src/ui/schematic_ui.c
+@@ -2,6 +2,7 @@
+ 
+ #include <stdio.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/critter.h"
+ #include "game/gsound.h"
+ #include "game/item.h"
+@@ -1456,6 +1457,7 @@ bool schematic_ui_process(int schematic, int64_t primary_obj, int64_t secondary_
+     int64_t loc;
+     int qty;
+     int64_t prod_objs[SCHEMATIC_UI_MOST_PRODUCTS];
++    bool is_carried = true;
+ 
+     // Check for title page.
+     if (schematic == -1) {
+@@ -1530,12 +1532,18 @@ bool schematic_ui_process(int schematic, int64_t primary_obj, int64_t secondary_
+     }
+ 
+     // Hand over the product items.
++    flip_news_built(primary_obj, prod_objs[0], info.qty); // Flip:
+     for (qty = 0; qty < info.qty; qty++) {
+-        item_transfer(prod_objs[qty], primary_obj);
++        is_carried = item_transfer(prod_objs[qty], primary_obj) && is_carried;
+     }
+ 
+     ui_schematic_feedback(true, primary_obj, secondary_obj);
+ 
++    // Flip: it's on the ground then, which the original kept to itself.
++    if (!is_carried) {
++        flip_message_str("It's done, but there's no way to carry it. It lies on the ground.");
++    }
++
+     return true;
+ }
+ 
+@@ -1557,7 +1565,10 @@ bool schematic_ui_feedback(bool success, int64_t primary_obj, int64_t secondary_
+ 
+         ui_message.type = UI_MSG_TYPE_EXCLAMATION;
+         ui_message.str = mes_file_entry.str;
+-        intgame_message_window_display_msg(&ui_message);
++        // Flip: `flip_news_built` has said what it is, and how many.
++        if (!flip_enabled()) {
++            intgame_message_window_display_msg(&ui_message);
++        }
+ 
+         schematic_ui_redraw();
+ 
+@@ -1608,3 +1619,80 @@ void schematic_ui_learned_schematic_component_names(int tech, int degree, char*
+     obj = proto_get_by_description(schematic_info.item2[0]);
+     object_examine(obj, obj, item2);
+ }
++
++// ----- Flip: see the header -----
++
++int64_t schematic_ui_owner_get(void)
++{
++    return schematic_ui_created ? schematic_ui_primary_obj : OBJ_HANDLE_NULL;
++}
++
++int schematic_ui_known(bool found, int* schematics, int max)
++{
++    const int* all = found ? schematic_ui_found_schematics : schematic_ui_learned_schematics;
++    const int* known = found ? schematic_ui_num_found_schematics_by_tech : schematic_ui_num_learned_schematics_by_tech;
++    int total = found ? schematic_ui_num_found_schematics : schematic_ui_num_learned_schematics;
++    int count = 0;
++    int tech;
++    int index;
++    int left;
++
++    for (tech = 0; tech < TECH_COUNT; tech++) {
++        // `all` has everything that can be learned, in order.
++        left = known[tech];
++        for (index = 0; index < total && left > 0 && count < max; index++) {
++            if (tech_from_schematic(all[index]) == tech) {
++                schematics[count++] = all[index];
++                left--;
++            }
++        }
++    }
++
++    return count;
++}
++
++int schematic_ui_tech_get(int schematic)
++{
++    return tech_from_schematic(schematic);
++}
++
++const char* schematic_ui_text_get(int num)
++{
++    MesFileEntry mes_file_entry;
++
++    mes_file_entry.num = num;
++    return mes_search(schematic_ui_text_mes_file, &mes_file_entry) ? mes_file_entry.str : "";
++}
++
++// As if the mouse had done it.
++static void schematic_ui_button(SchematicUiButton button, int state)
++{
++    TigMessage msg = { 0 };
++
++    msg.type = TIG_MESSAGE_BUTTON;
++    msg.data.button.button_handle = schematic_ui_buttons[button].button_handle;
++    msg.data.button.state = state;
++    schematic_ui_message_filter(&msg);
++}
++
++void schematic_ui_show(bool found, int schematic)
++{
++    int index;
++
++    schematic_ui_button(found ? SCHEMATIC_UI_BUTTON_FOUND : SCHEMATIC_UI_BUTTON_LEARNED, TIG_BUTTON_STATE_PRESSED);
++
++    schematic_ui_cur_tech = tech_from_schematic(schematic);
++    schematic_ui_cur_page = 0;
++    for (index = 0; index < schematic_ui_cur_num_schematics && schematic_ui_cur_schematics[index] != schematic; index++) {
++        if (tech_from_schematic(schematic_ui_cur_schematics[index]) == schematic_ui_cur_tech) {
++            schematic_ui_cur_page++;
++        }
++    }
++
++    schematic_ui_redraw();
++}
++
++void schematic_ui_combine(void)
++{
++    schematic_ui_button(SCHEMATIC_UI_BUTTON_COMBINE, TIG_BUTTON_STATE_RELEASED);
++}

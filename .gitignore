@@ -1,0 +1,13 @@
+# The original engine with our changes on it, from ./prepare
+/engine/
+
+# From ./build
+/out/
+/out-build/
+
+# From ./package. These have parts of your game in them, so never share them.
+/card/
+/card.making.*/
+/downloads/
+
+.DS_Store

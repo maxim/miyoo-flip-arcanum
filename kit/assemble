@@ -1,0 +1,109 @@
+#!/bin/bash
+# Runs inside the container of ./package. Reads /game, /uap.exe and /downloads,
+# and writes what belongs on the card to /card.
+#   assemble [INSTALLER]    the installer's name in /game, if it isn't a game folder
+set -euo pipefail
+installer=${1:-}
+port=/tmp/card/Roms/ports/arcflip
+game=$port/gamedata
+mkdir -p "$game/modules/Arcanum/movies" "$game/data/sound/music" "$game/HighRes" "$port/ce/lib" "$port/libs.aarch64"
+
+fail() { echo "$*" >&2; exit 1; }
+
+# Windows doesn't care about capital letters in names, and the game's copies
+# differ in them.
+find_in() { # FOLDER PATH
+  find "$1" -ipath "$1/$2" -print -quit
+}
+
+# ----- The game -----
+
+if [ -n "$installer" ]; then
+  echo "Unpacking the game"
+  innoextract --silent --extract --output-dir /tmp/game "/game/$installer" > /tmp/innoextract.log 2>&1 ||
+    { tail -5 /tmp/innoextract.log; fail "$installer couldn't be unpacked. It has to be GOG's offline installer for Arcanum, with all its parts in the same folder."; }
+  original=/tmp/game
+else
+  original=/game
+fi
+[ -n "$(find_in "$original" tig.dat)" ] ||
+  fail "There's no tig.dat in there. Choose GOG's offline installer, or the folder that has Arcanum.exe and tig.dat in it."
+
+echo "Checking the game"
+while read -r sum file; do
+  found=$(find_in "$original" "$file")
+  [ -n "$found" ] || fail "The game is incomplete: there's no $file"
+  cp "$found" "$game/$file"
+  echo "$sum  $game/$file" | sha256sum -c --status ||
+    fail "$file isn't the one from the English Arcanum 1.0.7.4, as GOG and Steam sell it. Other editions don't work with the Unofficial Arcanum Patch."
+done <<'FILES'
+c9b48eb6396c514eba3805fb4847df67db3c67ef9f13a79ea21bbf7dd329a09b tig.dat
+6dd9d10ef0932e02fc88f0eb5367b1bc37275db51d60bd68ac9bd7ef2d478576 arcanum1.dat
+4078653c740b2b62473a6d6b60efe4c822390fc1b0958194ac0bffa1d493e24d arcanum2.dat
+cbadd76bb3df798fa25dcc05871af1ea751c1164fb1426dccc520cd7d9edc499 arcanum3.dat
+8bddf7ae4b8f0606efd64f9137f904cfa4787d80ef85fa04d06a3def9dadc76f modules/Arcanum.dat
+163a9560ad7d684f486167bf91ad6da0fdef8bd7fd1082fc054084611da04345 modules/Vormantown.dat
+FILES
+
+movies=$(find_in "$original" modules/Arcanum/movies)
+{ [ -n "$movies" ] && cp "$movies"/* "$game/modules/Arcanum/movies/"; } ||
+  fail "The game is incomplete: there are no movies in modules/Arcanum/movies"
+
+# ----- The Unofficial Arcanum Patch -----
+
+echo "Unpacking the Unofficial Arcanum Patch"
+echo "8cc3e89859a0d669910483622741180c1f60a605bbb924f65c60df18ddd8dc1c  /uap.exe" | sha256sum -c --status ||
+  fail "That isn't UAP2.0.2.exe as its author published it. Download it again from https://terra-arcanum.com/drog/uap.html"
+7z x -y -o/tmp/uap /uap.exe > /tmp/7z.log || { tail -5 /tmp/7z.log; fail "UAP2.0.2.exe couldn't be unpacked"; }
+
+for file in Arcanum4.dat Arcanum5.dat ArcanumXAmbient.dat \
+    ArcanumXAnims1Base.dat ArcanumXAnims2Dupes.dat ArcanumXAnims3UAP.dat \
+    ArcanumXBetaFG.dat ArcanumXBetaFM.dat ArcanumXBetaIODPortal.dat ArcanumXBetaLizard.dat ArcanumXBetaPhantom.dat \
+    modules/Arcanum.PATCH0 modules/Arcanum.PATCH1 modules/Arcanum.PATCH9 modules/Vormantown.PATCH9; do
+  cp "$(find_in /tmp/uap "$file")" "$game/$file"
+done
+cp /tmp/uap/data/sound/music/* "$game/data/sound/music/"
+
+# The settings switch the extra races on and off, so they're beside the engine.
+cp "$(find_in /tmp/uap ArcanumXRaces.dat)" "$port/ce/"
+
+unzip -q /downloads/uap-hotfixes-ce-1.2.1.zip -d "$game"
+
+# The engine draws the game at 800x600, and shows the part of it that fits.
+printf '%s\r\n' Width=800 Height=600 Windowed=0 Logos=0 Intro=0 > "$game/HighRes/config.ini"
+
+# ----- The engine -----
+
+cp /repo/out/arcanum "$port/ce/"
+cp /repo/out/lib/libav* "$port/ce/lib/"
+cp /repo/out/lib/libSDL3.so.0 "$port/libs.aarch64/"
+cp /repo/kit/Arcanum.sh /tmp/card/Roms/ports/
+cp -R /repo/out/licenses /repo/out/LICENSE /repo/out/NOTICE /repo/out/THIRD-PARTY.md "$port/"
+cp /repo/out/source/* "$port/licenses/"
+
+# On its first start the engine unpacks every map and creature into thousands of
+# small files, and lists the things the story needs. That would take long on the
+# Flip, so do it here, in a second copy that shares the large files.
+echo "Preparing the maps and creatures"
+cp -al "$game" /tmp/first-start
+cp "$port/ce/ArcanumXRaces.dat" /repo/kit/settings.cfg /tmp/first-start/
+mv /tmp/first-start/settings.cfg /tmp/first-start/arcanum-ce.cfg
+tar -xzf /downloads/arcanum-ce-r6-beta-linux-x64.tar.gz -C /tmp/first-start --strip-components=1 arcanum-ce-r6-beta-linux-x64/ce-mods
+
+cd /tmp/first-start
+export LD_LIBRARY_PATH=/repo/out/lib ARC_FLIP_PAD=1
+export SDL_VIDEODRIVER=sdl2 SDL3SHIM_SDL2_VIDEODRIVER=x11 SDL_AUDIODRIVER=sdl2 SDL3SHIM_SDL2_AUDIODRIVER=dummy
+xvfb-run -s '-screen 0 640x480x24' /repo/out/arcanum -newgame -runframes=1 > /tmp/engine.log 2>&1 || :
+grep -q 'Harness: newgame ok' /tmp/engine.log ||
+  { tail -20 /tmp/engine.log; fail "The engine didn't start a new game. These are its last messages."; }
+
+python3 -I /repo/kit/pack.py /repo/kit/settings.cfg /tmp/first-start "$port/ce"
+
+# ----- Everything -----
+
+echo "Copying it out"
+cd /tmp/card
+find Roms -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+cp -R . /card/
+cd /card
+sha256sum -c --quiet SHA256SUMS

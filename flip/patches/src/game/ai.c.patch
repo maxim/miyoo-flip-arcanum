@@ -1,0 +1,59 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/ai.c b/src/game/ai.c
+index 0eaadeb4b0359ae6133313ad93ea2f00cd973b75..c2907602e77081b4e88b23109f1995988f8775d5 100644
+--- a/src/game/ai.c
++++ b/src/game/ai.c
+@@ -205,7 +205,6 @@ static bool ai_choose_magictech_judged(Ai* ai);
+ static int64_t ai_judgement_centred_target(Ai* ai, ObjectList* critters, int radius);
+ static void ai_tactics_note_if_disabled(int64_t caster_obj, int64_t target_obj, int spell);
+ static int ai_desperation_key(void);
+-static bool ai_is_indoor_to_outdoor_transition(int64_t portal_obj, int dir);
+ static int ai_perception_distance(int value);
+ static int ai_line_of_sound_cost(int64_t source_obj, int64_t target_obj);
+ static bool ai_check_decoy(int64_t source_obj, int64_t target_obj);
+@@ -5436,14 +5435,22 @@ int ai_check_upset_attacking(int64_t source_obj, int64_t target_obj, int64_t lea
+ // 0x4ADE00
+ int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_obj_ptr)
+ {
+-    int64_t source_loc;
++    return ai_line_of_fire_cost_from(obj_field_int64_get(source_obj, OBJ_F_LOCATION),
++        obj_field_int32_get(source_obj, OBJ_F_OFFSET_X),
++        obj_field_int32_get(source_obj, OBJ_F_OFFSET_Y),
++        target_loc,
++        block_obj_ptr);
++}
++
++// Flip: also asked for a tile the hero could shoot from. The object only gave
++// its place.
++int ai_line_of_fire_cost_from(int64_t source_loc, int offset_x, int offset_y, int64_t target_loc, int64_t* block_obj_ptr)
++{
+     int64_t source_loc_x;
+     int64_t source_loc_y;
+     int cnt;
+     int8_t offsets[200];
+     unsigned int flags;
+-    int offset_x;
+-    int offset_y;
+     int idx;
+     int64_t new_loc;
+     int rot;
+@@ -5455,7 +5462,6 @@ int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_
+         *block_obj_ptr = OBJ_HANDLE_NULL;
+     }
+ 
+-    source_loc = obj_field_int64_get(source_obj, OBJ_F_LOCATION);
+     if (source_loc == target_loc) {
+         return 0;
+     }
+@@ -5466,8 +5472,6 @@ int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_
+     }
+ 
+     flags = OBJ_TRAVERSAL_IGNORE_CRITTERS | OBJ_TRAVERSAL_PROJECTILE;
+-    offset_x = obj_field_int32_get(source_obj, OBJ_F_OFFSET_X);
+-    offset_y = obj_field_int32_get(source_obj, OBJ_F_OFFSET_Y);
+     location_xy(source_loc, &source_loc_x, &source_loc_y);
+ 
+     for (idx = 0; idx < cnt; idx += 2) {

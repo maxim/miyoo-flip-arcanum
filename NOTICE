@@ -1,0 +1,16 @@
+This is a modified version of Arcanum CE Combat by zsogg
+(https://github.com/zsogg/arcanum-ce.combat), which is itself a modified version
+of Arcanum Community Edition by Alexander Batalov
+(https://github.com/alexbatalov/arcanum-ce).
+
+It was changed for the Miyoo Flip, a small handheld. The changes are listed, one
+by one, at https://github.com/maxim/miyoo-flip-arcanum. Please don't report
+problems with this version to the authors above.
+
+All of it is under the Sustainable Use License, in the file LICENSE. You may use
+or modify the engine for personal, non-commercial or your own internal business
+purposes. You may distribute it only free of charge for non-commercial purposes.
+The other software in here has licenses of its own, listed in THIRD-PARTY.md.
+
+It comes without the game. Arcanum: Of Steamworks and Magick Obscura was
+made by Troika Games, and you need your own copy.

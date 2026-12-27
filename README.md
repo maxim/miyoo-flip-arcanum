@@ -1,0 +1,163 @@
+# Arcanum for the Miyoo Flip
+
+Play *Arcanum: Of Steamworks and Magick Obscura* on a Miyoo Flip, with its own buttons and sticks, and with large text. You bring your own copy of the game. This repo has my changes to the engine, and the scripts that put everything together for the card.
+
+The engine is [Arcanum CE Combat](https://github.com/zsogg/arcanum-ce.combat) by zsogg, made from [Arcanum Community Edition](https://github.com/alexbatalov/arcanum-ce) by Alexander Batalov. This is my personal project, not a part of either. If something breaks, please open an issue here and don't bother them with it.
+
+## What it looks like
+
+These are straight from the engine, at the Flip's own 640×480.
+
+| The engine without my changes | The same conversation with them |
+|---|---|
+| ![The first conversation in the original engine: small speech and replies over the world, partly on top of each other, between the original's bars](screenshots/conversation-before.png) | ![The same conversation in a large panel with the speaker's portrait, their words, and two replies to choose from with the D-pad and A](screenshots/conversation.png) |
+| The game's first conversation. The original is made for 800×600, so it's shrunk to fit | **Up** and **down** pick a reply, **A** says it |
+
+| In town | In a fight |
+|---|---|
+| ![A smithy in Shrouded Hills with names over people and things. The blacksmith stands in a yellow ring, and the corner says A, Talk: Blacksmith](screenshots/town.png) | ![A fight with two wolves. A list shows the chance to hit the head, the arms or the legs, and the bottom line shows what an attack with A costs](screenshots/fight.png) |
+| **A** does what the corner says, to whoever has the ring. **L1** picks the next one. Hold it, and everything has a name | The **D-pad** picks where to aim. You see the chance and the price before **A** attacks |
+
+| Inventory | Buttons |
+|---|---|
+| ![The inventory: what's worn on the left, a list of things on the right, and below a revolver compared with the sword in hand](screenshots/inventory.png) | ![A list of what every button does when tapped and when held](screenshots/buttons.png) |
+| **X** opens it. Whatever you look at is compared with what you wear. **Y** puts it on | Hold **Select** at any time to see what the buttons do right now |
+
+The game's art and text in these pictures belong to their owners and aren't covered by the license here. They're only here to show what my changes do.
+
+## What it adds
+
+- You play with buttons and sticks. You walk with the stick, and the screen says what A will do.
+- Conversations, inventory, shops, the character sheet, spells, maps, books and more are redrawn with large text for the small screen.
+- The game saves by itself now and then. When you switch the Flip off normally, it also tries to save right where you are, even in a fight or a conversation. If it can't, you still have the last save.
+- There are five zoom steps, and a brighter picture in the dark.
+- Movies play smoothly and can be skipped.
+- There are fixes for the engine itself, which help on any computer. Mine are in `fixes`. Those in `borrowed` are adapted from other people's versions of the engine, or finish what theirs began. Each one says where it came from.
+
+It plays with these mods:
+
+- The [Unofficial Arcanum Patch 2.0.2](https://terra-arcanum.com/drog/uap.html) (UAP) by Drog Black Tooth, with its extra races and its unfinished "beta" places. The settings count on it, so you need it.
+- [UAP hotfixes 1.2.1](https://github.com/Dergash/arcanum-uap-hotfixes) by Dergash.
+- Two of the mods that come with Arcanum CE Combat: *main-line-fixes*, which corrects a few lines of the main quest's conversations, and *simultaneous-turns*, where enemies move all at once.
+
+The main rule changes on top of the unofficial patch: Harm deals 30 damage at most, enemies move all at once, followers are smarter about healing and casting spells, and levels go up to 100. The section on settings says how to change that.
+
+## What you need
+
+- A Miyoo Flip (not the Mini Flip) with [spruceOS](https://github.com/spruceUI/spruceOS) 4.7. I haven't tried other versions or systems.
+- 1.5 GB free on its card.
+- The English Arcanum 1.0.7.4: the offline installer from [GOG](https://www.gog.com/game/arcanum_of_steamworks_and_magick_obscura), or the folder where the game from GOG or Steam is installed. Other languages don't work with the unofficial patch.
+- `UAP2.0.2.exe`, the unofficial patch, from [its page](https://terra-arcanum.com/drog/uap.html).
+- A Mac or Linux computer with Git, [Docker](https://docs.docker.com/get-docker/) and about 6 GB free. On Windows, use WSL.
+
+If you use an AI agent, point it at this repo and tell it where your game is. [AGENTS.md](AGENTS.md) walks it through all of the steps below.
+
+## Put it together
+
+Open a terminal and get this repo:
+
+```sh
+git clone https://github.com/maxim/miyoo-flip-arcanum
+cd miyoo-flip-arcanum
+```
+
+Build the engine. The first time takes about 5 minutes:
+
+```sh
+./build
+```
+
+Add your game. The files can be anywhere:
+
+```sh
+./package ~/Downloads/setup_arcanum_*.exe ~/Downloads/UAP2.0.2.exe
+```
+
+If the game is already installed, give its folder instead of the installer.
+
+Now there's a folder called `card`. It has parts of your game and of the mods in it, so keep it to yourself.
+
+## Copy it to the card
+
+1. On the Flip, open **Apps → PortMaster** once, if you never did. That installs what ports need. Then switch the Flip off and put its card into your computer.
+2. Copy the folder `Roms` from `card` onto the card, into the `Roms` that's there:
+
+   ```sh
+   rsync -rt card/Roms /Volumes/YOURCARD/
+   ```
+
+   Don't drag it over in Finder. Finder offers to replace the folder, and that would delete your other games.
+3. Eject the card and put it back.
+
+The game is in the list of Ports.
+
+A newer version goes on the same way. Your saves stay, because they aren't in `card`. They're in `Roms/ports/arcflip/gamedata/modules/Arcanum/SaveCE`, if you want to back them up.
+
+## Buttons
+
+Hold **Select** at any time to see what the buttons do right now.
+
+| Button | In the world |
+|---|---|
+| Left stick, D-pad | Walk. Push the stick all the way to run |
+| Right stick | A pointer, for the odd thing nothing else reaches |
+| A | What the screen says: talk, open, take, use, attack |
+| B | Stop, put the weapon away |
+| X | Inventory |
+| Y | End your turn in a fight. Otherwise start or leave a fight |
+| L1 | Next target. Hold: everybody's names |
+| R1 | Actions: spells, skills, things to use, orders. Hold: slower pointer |
+| L2 | The same action again. Hold: choose which |
+| R2 | Next weapon, or load the gun |
+| L3, R3 | Zoom out, zoom in |
+| Select | Quick panels, such as the map, the logbook and your followers |
+| Start | Menu: save, load, options, quit |
+| Select + L1 | Map |
+| Select + R2 | Quick save |
+| Select + L2 | Load the newest save |
+
+| Button | In windows and lists |
+|---|---|
+| D-pad, left stick | Move |
+| A, B | Choose, back |
+| X | Explain |
+| Y | The obvious thing, such as put on, buy or take all |
+| L1, R1 | Previous, next window or tab |
+| L2, R2 | Previous, next follower |
+
+A, B or Start skips a movie.
+
+## Settings
+
+What the Options page doesn't have is in `Roms/ports/arcflip/ce/defaults.cfg` on the card, such as the rules and mods that are on. 1 is on, 0 is off. To keep a change for the next version, make it in `kit/settings.cfg` before `./package`.
+
+Mods that are off aren't on the card at all. To turn one on, change it in `kit/settings.cfg`, then run `./package` and copy it to the card again.
+
+## If it doesn't start
+
+Look at the end of `Roms/ports/arcflip/ce/log.txt` on the card. It's written when the game ends, so it can be missing, or left from an earlier time. Then check first that you opened PortMaster once, as above, that `Arcanum.sh` is in `Roms/ports`, and that everything got copied.
+
+## Take it off again
+
+Delete `Roms/ports/Arcanum.sh` and the folder `Roms/ports/arcflip`. Your saves are in that folder too, so copy `SaveCE` first if you want to keep them. Nothing else on the card changes, and nothing on the Flip itself.
+
+On your computer, `docker image ls arcanum-flip-build` shows what to delete with `docker image rm`.
+
+## What's in this repo
+
+| | |
+|---|---|
+| `fixes` | Fixes for the engine that any player can use, one patch each |
+| `borrowed` | Adaptations and follow-ups, with sources |
+| `flip` | Everything for the Flip: buttons, large text, saving |
+| `prepare` | Downloads the engine and puts all of that on it, in `engine` |
+| `build`, `Dockerfile` | Compile it for the Flip, in `out` |
+| `package`, `kit` | Put it together with your game, in `card` |
+
+Want only the fixes, for another device or your own version? `./prepare fixes` leaves out everything for the Flip. [AGENTS.md](AGENTS.md) has more on that, and on changing things. It's written for AI agents, but it's just as good for people.
+
+## License
+
+The engine and my changes to it are under the [Sustainable Use License](LICENSE). You may use and change them for yourself, for anything non-commercial, or inside your own business. You may pass them on only for free and for non-commercial purposes. [THIRD-PARTY.md](THIRD-PARTY.md) lists everybody whose work is in here.
+
+This isn't made or approved by the makers of Arcanum, Arcanum CE Combat, the mods, spruceOS or Miyoo.

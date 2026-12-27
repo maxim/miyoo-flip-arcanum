@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:15 -0500
+Subject: [PATCH] Drop destroyed actors from saved animations
+
+An animation could recover a destroyed object and keep its sector in
+the cache. Clear the recovered handle and fail the animation
+instead. The check also allows a null handle.
+
+Reported by SCARaw and investigated by Dergash:
+https://github.com/Dergash/arcanum-uap-hotfixes/issues/65
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/120c140f
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+
+diff --git a/src/game/anim_private.c b/src/game/anim_private.c
+index 9c776e923c816441647378a1f75f7676130997d1..d7e7b893cbaf4e71c14efc9434f801a172906955 100755
+--- a/src/game/anim_private.c
++++ b/src/game/anim_private.c
+@@ -938,6 +938,12 @@ bool anim_recover_handles(AnimRunInfo* run_info, AnimGoalSubNode* goal_subnode)
+                     return false;
+                 }
+ 
++                // A destroyed actor kept its sector pinned.
++                if (obj != OBJ_HANDLE_NULL && (obj_field_int32_get(obj, OBJ_F_FLAGS) & OF_DESTROYED) != 0) {
++                    run_info->cur_stack_data->params[idx].obj = OBJ_HANDLE_NULL;
++                    return false;
++                }
++
+                 run_info->cur_stack_data->params[idx].obj = obj;
+             }
+         }
+diff --git a/tests/test_compare_fixes.c b/tests/test_compare_fixes.c
+index ba3a7c19255c3080ed84bbbc157e047389acee4c..f7b51e6ef1590685c56f4858dd0137dd0e422e3b 100644
+--- a/tests/test_compare_fixes.c
++++ b/tests/test_compare_fixes.c
+@@ -51,6 +51,7 @@
+ //   which in CE only log. QA1 phase 3.
+ 
+ #include <string.h>
++#include "game/obj_pool.h"
+ 
+ #include "game/anim_private.h"
+ #include "game/animfx.h"
+@@ -683,8 +684,32 @@ TEST(a_null_door_or_jumper_answers_no)
+     obj_harness_destroy(critter);
+ }
+ 
++TEST(recovered_destroyed_objects_do_not_keep_animations_alive)
++{
++    AnimRunInfo run = { 0 };
++    AnimGoalData goal = { 0 };
++    int64_t obj = obj_harness_create_proto(OBJ_TYPE_NPC);
++    ObjectID id;
++    objid_create_guid(&id);
++    obj_pool_perm_oid_set(id, obj);
++
++    run.cur_stack_data = &goal;
++    goal.field_B0[AGDATA_SELF_OBJ].objid = id;
++    for (int i = 0; i < 20; i++) {
++        // The old handle is invalid; the same permanent ID resolves again.
++        goal.params[AGDATA_SELF_OBJ].obj = -1;
++        obj_field_int32_set(obj, OBJ_F_FLAGS, i % 2 ? OF_DESTROYED : 0);
++        CHECK_INT(anim_recover_handles(&run, NULL), i % 2 == 0);
++        CHECK_INT(goal.params[AGDATA_SELF_OBJ].obj, i % 2 ? OBJ_HANDLE_NULL : obj);
++    }
++
++    obj_pool_perm_oid_remove(id);
++    obj_harness_destroy(obj);
++}
++
+ void test_compare_fixes_suite(void)
+ {
++    RUN(recovered_destroyed_objects_do_not_keep_animations_alive);
+     RUN(a_locked_door_can_be_left_from_inside);
+     RUN(scaled_rects_round_to_the_nearest);
+     RUN(a_null_door_or_jumper_answers_no);

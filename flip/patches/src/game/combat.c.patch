@@ -1,0 +1,89 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/combat.c b/src/game/combat.c
+index f2deb9cf52a67c6fbef543680470b720f91e64d8..d0d7ae6b1eee207de1662966406e43bd3192036e 100644
+--- a/src/game/combat.c
++++ b/src/game/combat.c
+@@ -1,4 +1,5 @@
+ #include "game/combat.h"
++#include "flip/flip.h" // Flip:
+ #include "game/combat_observer.h"
+ #include "game/crit_effects.h"
+ #include "game/crit_guard.h"
+@@ -8,6 +9,7 @@
+ #include <math.h>
+ #include <stdio.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/animfx.h"
+@@ -368,7 +370,7 @@ bool combat_init(GameInitInfo* init_info)
+         }
+     }
+ 
+-    settings_register(&settings, TURN_BASED_KEY, "0", turn_based_changed);
++    settings_register(&settings, TURN_BASED_KEY, flip_enabled() ? "1" : "0", turn_based_changed); // Flip: start in turn-based mode.
+     combat_turn_based = settings_get_value(&settings, TURN_BASED_KEY);
+ 
+     settings_register(&settings, FAST_TURN_BASED_KEY, "0", fast_turn_based_changed);
+@@ -471,6 +473,7 @@ bool combat_save(TigFile* stream)
+         return true;
+     }
+ 
++    if (!flip_place_write_round(combat_whos_turn_node)) return false; // Flip: who still gets to act
+     if (tig_file_fwrite(&combat_action_points, sizeof(combat_action_points), 1, stream) != 1) return false;
+ 
+     if (qword_5FC238 == OBJ_HANDLE_NULL) {
+@@ -1181,6 +1184,7 @@ int combat_attack(CombatContext* combat)
+         combat->hit_loc = combat_random_hit_loc();
+     }
+ 
++    flip_log_attack(combat->attacker_obj, combat->target_obj, combat->weapon_obj, (combat->flags & CF_AIM) != 0 ? combat->hit_loc : HIT_LOC_TORSO); // Flip:
+     if (combat_observer_is_enabled()) {
+         combat_observer_object_id(combat->attacker_obj, observer_attacker);
+         combat_observer_object_id(combat->target_obj, observer_target);
+@@ -1428,6 +1432,7 @@ int combat_attack(CombatContext* combat)
+         tf_add(combat->target_obj, TF_TYPE_WHITE, COMBAT_FEEDBACK_MISS);
+         combat_feedback_observe(combat->target_obj, COMBAT_FEEDBACK_MISS);
+     }
++    flip_log_outcome(combat->target_obj, (combat->flags & CF_HIT) != 0); // Flip:
+ 
+     if ((combat->flags & CF_RANGED) != 0) {
+         // CE (`weapon fumbles`, card FU1): a ranged weapon's self-hit strikes
+@@ -2449,6 +2454,8 @@ void combat_dmg(CombatContext* combat)
+             }
+         }
+ 
++        flip_log_damage(combat->target_obj, dam, (critter_flags & OCF_FATIGUE_IMMUNE) == 0 ? combat->dam[DAMAGE_TYPE_FATIGUE] : 0); // Flip:
++
+         // CE (`combat feedback`, card FB1): what armor did, and the damage in
+         // one line, in place of the stock float.
+         if (feature_enabled(FEATURE_COMBAT_FEEDBACK)) {
+@@ -4908,6 +4915,8 @@ bool combat_turn_based_start(void)
+ 
+     combat_turn_based_active = true;
+ 
++    // Flip: resume the saved round without starting a different actor or ticking stun.
++    if (flip_place_loading()) return flip_place_read_round(&combat_critter_list.head, &combat_turn_based_turn);
+     return combat_turn_based_begin_turn();
+ }
+ 
+@@ -5797,6 +5806,15 @@ bool combat_check_weapon_swap(int64_t obj, int64_t weapon_obj)
+     return false;
+ }
+ 
++// Flip: what putting this weapon into the player's hand would cost right now,
++// and 0 when it's free. Unlike other costs, it can't be paid with fatigue.
++int combat_weapon_swap_price(int64_t obj, int64_t weapon_obj)
++{
++    return combat_weapon_swap_applies(obj) && combat_weapon_swap_is_swap(obj, weapon_obj)
++        ? combat_weapon_swap_cost(obj)
++        : 0;
++}
++
+ // `item_force_remove`: a weapon left the player's weapon slot.
+ void combat_weapon_swap_left(int64_t obj, int64_t weapon_obj)
+ {

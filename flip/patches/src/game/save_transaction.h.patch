@@ -1,0 +1,17 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/save_transaction.h b/src/game/save_transaction.h
+index 57341722feea7b74623a00e83b6b6c56b7d5f830..54a7d2907f69af68dedd328776b0f7e47d1df9f1 100644
+--- a/src/game/save_transaction.h
++++ b/src/game/save_transaction.h
+@@ -10,6 +10,8 @@ void save_transaction_select_labels(struct TigFileList* list);
+ #define SAVE_TRANSACTION_DIR "save\\ce-save-transaction"
+ #define SAVE_TRANSACTION_STAGE SAVE_TRANSACTION_DIR "\\new"
+ 
++bool save_transaction_sync_directory(void); // Flip: sync a one-use save's label
++
+ // Removes the save with this label, such as "Slot0001Crash Site", and
+ // whatever other labels it has. False if it's still there.
+ bool save_transaction_delete(const char* label);

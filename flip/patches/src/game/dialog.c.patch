@@ -1,0 +1,82 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/dialog.c b/src/game/dialog.c
+index 96c4cc1ef8f4e7fa874429b84c676c38bbc1f2a5..9db38cb53fef7cd3a3678ae46807018e96e0a0ae 100755
+--- a/src/game/dialog.c
++++ b/src/game/dialog.c
+@@ -5,6 +5,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/area.h"
+@@ -2282,6 +2283,7 @@ bool dialog_perform_actions(DialogState* a1, char* a2, int a3)
+                     if (parent_obj != a1->pc_obj) {
+                         item_remove(item_obj);
+                         item_drop_at_loc(item_obj, obj_field_int64_get(a1->pc_obj, OBJ_F_LOCATION));
++                        flip_news_left(a1->pc_obj, item_obj); // Flip:
+                     }
+                 }
+             } else {
+@@ -2429,6 +2431,7 @@ bool dialog_perform_actions(DialogState* a1, char* a2, int a3)
+             stat_base_set(a1->pc_obj,
+                 STAT_FATE_POINTS,
+                 stat_base_get(a1->pc_obj, STAT_FATE_POINTS) + 1);
++            flip_news_fate_point(a1->pc_obj); // Flip:
+             break;
+         case DIALOG_ACTION_SU:
+             dialog_copy_npc_order_ok_msg(a1->npc_obj, a1->pc_obj, a1->reply, &(a1->speech_id));
+@@ -4739,7 +4742,7 @@ void dialog_buy_newspaper(int newspaper, int a2, int a3, DialogState* state)
+ 
+     loc = obj_field_int64_get(state->pc_obj, OBJ_F_LOCATION);
+     obj = newspaper_create(newspaper, loc);
+-    item_transfer(obj, state->pc_obj);
++    item_hand_over(obj, state->pc_obj); // Flip: notify the party on failure.
+ 
+     // NPC: "It is completed."
+     dialog_copy_npc_class_specific_msg(state->reply, state, 15000);
+@@ -4756,3 +4759,40 @@ void dialog_buy_newspaper(int newspaper, int a2, int a3, DialogState* state)
+ 
+     state->actions[0] = NULL;
+ }
++
++// Flip: positive "in" operands refer to the player's party, negative ones to the NPC.
++static void visit_items(const char* text, bool actions, DialogItemFunc* visit)
++{
++    const char* at;
++
++    if (text == NULL) {
++        return;
++    }
++
++    for (at = text; *at != '\0'; at++) {
++        bool starts_word = at == text || !isalpha((unsigned char)at[-1]);
++
++        if (starts_word && tolower((unsigned char)at[0]) == 'i' && tolower((unsigned char)at[1]) == 'n'
++            && !isalpha((unsigned char)at[2])) {
++            visit(atoi(at + 2), actions);
++        }
++    }
++}
++
++// Flip: visit "in" operands in dialogue conditions and actions.
++void dialog_visit_items(const char* path, DialogItemFunc* visit)
++{
++    int dlg;
++    int index;
++
++    if (!dialog_load(path, &dlg)) {
++        return;
++    }
++
++    for (index = 0; index < dialog_files[dlg].entries_length; index++) {
++        visit_items(dialog_files[dlg].entries[index].conditions, false, visit);
++        visit_items(dialog_files[dlg].entries[index].actions, true, visit);
++    }
++
++    dialog_unload(dlg);
++}

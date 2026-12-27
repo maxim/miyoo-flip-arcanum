@@ -1,0 +1,24 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/gfade.c b/src/game/gfade.c
+index b6bfae1aee6eac3491a38866e892bda52174b23f..1c4766d9ee9c95fe394b3204231b489559208b2e 100755
+--- a/src/game/gfade.c
++++ b/src/game/gfade.c
+@@ -1,5 +1,6 @@
+ #include "game/gfade.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/li.h"
+ 
+ /**
+@@ -57,7 +58,7 @@ void gfade_run(FadeData* fade_data)
+ {
+     tig_video_fade(fade_data->color,
+         fade_data->steps,
+-        fade_data->duration,
++        flip_powering_off() ? 0.0f : fade_data->duration, // Flip: finish the fade without spending a second of shutdown
+         fade_data->flags);
+ }
+ 

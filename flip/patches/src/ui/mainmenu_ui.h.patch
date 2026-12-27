@@ -1,0 +1,46 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/mainmenu_ui.h b/src/ui/mainmenu_ui.h
+index 19141380dde7d465e24968046bcaef7f24543c63..90c16b4a6613e850449753c4965ac6ec55e6f683 100755
+--- a/src/ui/mainmenu_ui.h
++++ b/src/ui/mainmenu_ui.h
+@@ -2,6 +2,7 @@
+ #define ARCANUM_UI_MAINMENU_UI_H_
+ 
+ #include "game/context.h"
++#include "game/gamelib.h"
+ #include "game/mes.h"
+ #include "game/timeevent.h"
+ #include "ui/types.h"
+@@ -151,4 +152,29 @@ void mainmenu_ui_key_shortcuts_enable(void);
+ int mainmenu_ui_key_shortcuts_disable_count_get(void);
+ void mainmenu_ui_female_chars_missing_clear(void);
+ 
++// Flip: what our own pages use of these windows (flip/menu.c, saves.c, hero.c).
++
++// Presses one of the current window's buttons, by its place in the window's
++// `buttons`.
++void mainmenu_ui_press_button(int index);
++void mainmenu_ui_back(void);
++
++// Of the options: which tab is open. The first three buttons change it, and the
++// last one is done.
++int mainmenu_ui_options_tab_get(void);
++
++// Of the windows that load and save.
++const GameSaveList* mainmenu_ui_saves_get(void);
++bool mainmenu_ui_saves_load(int index);
++bool mainmenu_ui_saves_delete(int index);
++// Saves under this name: over one of the saves, or as a new one at -1.
++bool mainmenu_ui_saves_save(int index, const char* name);
++
++// Of the windows that make a character.
++char* mainmenu_ui_new_char_name(void);
++int mainmenu_ui_pregen_char_count(void);
++int64_t mainmenu_ui_pregen_char_get(int index);
++void mainmenu_ui_pregen_char_select(int index);
++bool mainmenu_ui_can_be_female(void);
++
+ #endif /* ARCANUM_UI_MAINMENU_UI_H_ */

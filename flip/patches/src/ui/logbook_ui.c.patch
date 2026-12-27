@@ -1,0 +1,80 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/logbook_ui.c b/src/ui/logbook_ui.c
+index 050cc2fe6347403a4da52c2c20f97013aea2b368..1136bd4c824ddb99173b5f7316e44e9b2af921c5 100755
+--- a/src/ui/logbook_ui.c
++++ b/src/ui/logbook_ui.c
+@@ -1827,3 +1827,71 @@ void logbook_ui_check(void)
+         }
+     }
+ }
++
++// ----- Flip: see the header -----
++
++int logbook_ui_tab_get(void)
++{
++    return logbook_ui_tab;
++}
++
++void logbook_ui_tab_set(int tab)
++{
++    logbook_ui_switch_tab(tab, false);
++}
++
++int logbook_ui_count_get(void)
++{
++    return logbook_ui_entry_count;
++}
++
++// The window only keeps this as the font of an entry.
++LogbookUiState logbook_ui_state_get(int index)
++{
++    tig_font_handle_t font = logbook_ui_entry_fonts[index];
++
++    if (font == logbook_ui_font_active) {
++        return LOGBOOK_UI_STATE_ACTIVE;
++    } else if (font == logbook_ui_font_quest_completed) {
++        return LOGBOOK_UI_STATE_DONE;
++    } else if (font == logbook_ui_font_quest_failed) {
++        return LOGBOOK_UI_STATE_FAILED;
++    } else if (font == logbook_ui_font_curse) {
++        return LOGBOOK_UI_STATE_CURSE;
++    } else if (font == logbook_ui_font_struck) {
++        return LOGBOOK_UI_STATE_OVER;
++    }
++
++    return LOGBOOK_UI_STATE_PLAIN;
++}
++
++void logbook_ui_text_get(int index, char* buffer, size_t maxlen)
++{
++    buffer[0] = '\0';
++
++    switch (logbook_ui_tab) {
++    case LOGBOOK_UI_TAB_RUMORS_AND_NOTES:
++        logbook_ui_format_rumor(buffer, maxlen, index);
++        break;
++    case LOGBOOK_UI_TAB_QUESTS:
++        logbook_ui_format_quest(buffer, maxlen, index);
++        break;
++    case LOGBOOK_UI_TAB_REPUTATIONS:
++        logbook_ui_format_reputation(buffer, maxlen, index);
++        break;
++    case LOGBOOK_UI_TAB_BLESSINGS_AND_CURSES:
++        logbook_ui_format_blessing_or_curse(buffer, maxlen, index);
++        break;
++    case LOGBOOK_UI_TAB_KILLS_AND_INJURES:
++        logbook_ui_format_kill_or_injury(buffer, maxlen, index);
++        break;
++    case LOGBOOK_UI_TAB_KEYS:
++        logbook_ui_format_key(buffer, maxlen, index);
++        break;
++    }
++}
++
++const char* logbook_ui_background_get(void)
++{
++    return background_description_get_body(background_text_get(logbook_ui_obj));
++}

@@ -1,0 +1,110 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/follower_ui.c b/src/ui/follower_ui.c
+index 76e180c99a76e5be0270199430187187fc1a4638..805d1f02153086639912de50ed57dfcc3e6ec2bf 100755
+--- a/src/ui/follower_ui.c
++++ b/src/ui/follower_ui.c
+@@ -181,6 +181,7 @@ static bool follower_ui_message_filter(TigMessage* msg);
+ static void follower_ui_drop_down_menu_create(int index);
+ static void follower_ui_drop_down_menu_destroy(void);
+ static void follower_ui_begin_order_mode(int cmd);
++static void follower_ui_subordinate_name(char* str);
+ static void follower_ui_draw(tig_window_handle_t window_handle, int num, int x, int y, int src_scale, int dst_scale);
+ static void follower_ui_toggle(void);
+ static void update_toggle_button_visibility(void);
+@@ -1036,6 +1037,16 @@ void follower_ui_begin_order_mode(int cmd)
+     target_flags_set(tgt);
+ }
+ 
++// Flip: whom an order is for. "#" is how broadcast.c calls everyone.
++static void follower_ui_subordinate_name(char* str)
++{
++    if (follower_ui_subordinate_obj != OBJ_HANDLE_NULL) {
++        object_examine(follower_ui_subordinate_obj, follower_ui_commander_obj, str);
++    } else {
++        strcpy(str, "#");
++    }
++}
++
+ /**
+  * Called by the `intgame` system when the player completes a targeting action
+  * while in follower order mode (after `follower_ui_begin_order_mode`).
+@@ -1068,13 +1079,75 @@ void follower_ui_execute_order(TargetDescriptor* td)
+ 
+         mes_file_entry.num = num;
+         if (mes_search(follower_ui_mes_file, &mes_file_entry)) {
+-            object_examine(follower_ui_subordinate_obj, follower_ui_commander_obj, str);
++            follower_ui_subordinate_name(str); // Flip: or everyone
+             snprintf(bcast.str, sizeof(bcast.str), "%s %s", str, mes_file_entry.str);
+             broadcast_msg(follower_ui_commander_obj, &bcast);
+         }
+     }
+ }
+ 
++// Flip: the orders of the drop-down menu, for a panel of our own. An order to
++// OBJ_HANDLE_NULL goes to everyone. The menu's other entries open windows, and
++// are no orders.
++int follower_ui_order_count(void)
++{
++    return FOLLOWER_UI_COMMAND_INVENTORY;
++}
++
++const char* follower_ui_order_name(int cmd)
++{
++    MesFileEntry mes_file_entry;
++
++    mes_file_entry.num = cmd;
++    return mes_search(follower_ui_mes_file, &mes_file_entry) ? mes_file_entry.str : "";
++}
++
++const char* follower_ui_order_meaning(int cmd)
++{
++    switch (cmd) {
++    case FOLLOWER_UI_COMMAND_WALK:
++        return "You choose a spot, and they go there once. Then they follow you again.";
++    case FOLLOWER_UI_COMMAND_ATTACK:
++        return "You choose somebody, and they attack them.";
++    case FOLLOWER_UI_COMMAND_STAY_CLOSE:
++        return "They keep near you, and only fight what comes near you.";
++    case FOLLOWER_UI_COMMAND_SPREAD_OUT:
++        return "They keep further away, and go after enemies by themselves.";
++    case FOLLOWER_UI_COMMAND_BACK_OFF:
++        return "They stop attacking.";
++    case FOLLOWER_UI_COMMAND_WAIT:
++        return "They stay here until you come back and ask them to join you. Most won't wait forever.";
++    default:
++        return "";
++    }
++}
++
++void follower_ui_order(int64_t follower_obj, int cmd)
++{
++    Broadcast bcast = { 0 };
++    char name[MAX_STRING];
++
++    follower_ui_commander_obj = player_get_local_pc_obj();
++    follower_ui_subordinate_obj = follower_obj;
++
++    if (cmd == FOLLOWER_UI_COMMAND_WALK || cmd == FOLLOWER_UI_COMMAND_ATTACK) {
++        follower_ui_begin_order_mode(cmd);
++        return;
++    }
++
++    // The same exception as in the menu on a portrait.
++    if (cmd == FOLLOWER_UI_COMMAND_WAIT
++        && follower_obj != OBJ_HANDLE_NULL
++        && (obj_field_int32_get(follower_obj, OBJ_F_SPELL_FLAGS) & OSF_MIND_CONTROLLED) != 0) {
++        return;
++    }
++
++    follower_ui_subordinate_name(name);
++    snprintf(bcast.str, sizeof(bcast.str), "%s %s", name, follower_ui_order_name(cmd));
++    tig_debug_printf("Follower: ordered \"%s\"\n", bcast.str);
++    broadcast_msg(follower_ui_commander_obj, &bcast);
++}
++
+ /**
+  * Exits follower order mode and returns the game to normal intgame mode.
+  *

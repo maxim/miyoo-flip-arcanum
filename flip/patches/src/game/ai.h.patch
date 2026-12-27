@@ -1,0 +1,25 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/ai.h b/src/game/ai.h
+index 95456d153a138f4a5b02d57aae63acf2be11fd6c..7578d71909f96f355b294e74add673ab4beeb713 100755
+--- a/src/game/ai.h
++++ b/src/game/ai.h
+@@ -231,6 +231,8 @@ void ai_fight_memos_forget(void);
+ bool ai_memo_age_within(int key, int recorded, int turns);
+ void ai_timeevent_add_immediate(int64_t obj, int first_heartbeat);
+ int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_obj_ptr);
++// Flip: the same from a tile where nobody stands yet.
++int ai_line_of_fire_cost_from(int64_t source_loc, int offset_x, int offset_y, int64_t target_loc, int64_t* block_obj_ptr);
+ void ai_switch_weapon(int64_t obj);
+ void ai_calc_party_size_and_level(int64_t obj, int* cnt_ptr, int* lvl_ptr);
+ int ai_check_kos(int64_t source_obj, int64_t target_obj);
+@@ -240,6 +242,7 @@ void ai_npc_witness_pc_critical(int64_t pc_obj, int type);
+ void ai_npc_near_death(int64_t npc_obj, int64_t pc_obj);
+ bool ai_critter_can_open_portals(int64_t obj);
+ int ai_attempt_open_portal(int64_t obj, int64_t portal_obj, int dir);
++bool ai_is_indoor_to_outdoor_transition(int64_t portal_obj, int dir); // Flip: flip/locks.c asks too
+ int ai_attempt_open_container(int64_t obj, int64_t container_obj);
+ void ai_notify_portal_container_guards(int64_t critter_obj, int64_t target_obj, bool a3, int loudness);
+ void ai_flee(int64_t obj, int64_t danger_obj);

@@ -1,0 +1,18 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/include/tig/movie.h b/first_party/tig/include/tig/movie.h
+index 8405294785fc6a9eb577430935ab158fd3db368e..d2d291c5f0e10913fae467b4433f1c7651acde2e 100755
+--- a/first_party/tig/include/tig/movie.h
++++ b/first_party/tig/include/tig/movie.h
+@@ -26,6 +26,9 @@ int tig_movie_play(const char* path, TigMovieFlags movie_flags, int sound_track)
+ // Returns `true` if movie is currently being played.
+ bool tig_movie_is_playing(void);
+ 
++// Flip: the movie loop runs without a game tick.
++extern bool (*tig_movie_cancel)(void);
++
+ #ifdef __cplusplus
+ }
+ #endif

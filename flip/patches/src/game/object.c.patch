@@ -1,0 +1,151 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/object.c b/src/game/object.c
+index 92859727caed280dcd061657b9a00bc65f3bec5d..f4c037f94b9ed6be4781a4ad9c951f7b4656a9c2 100755
+--- a/src/game/object.c
++++ b/src/game/object.c
+@@ -3,6 +3,7 @@
+ #include <inttypes.h>
+ #include <math.h>
+ 
++#include "flip/flip.h"
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/combat_observer.h"
+@@ -101,6 +102,9 @@ static bool load_reaction_colors(void);
+ static void object_location_changed(int64_t obj, int a2);
+ static void object_lighting_changed(void);
+ 
++// Flip: the ring the original puts around whoever the pointer is on.
++#define MARK_ART 468
++
+ // 0x5A548C
+ static int object_scale_percents[8] = {
+     50,
+@@ -1125,6 +1129,110 @@ void object_hover_underlay_draw(GameDrawInfo* draw_info)
+     }
+ }
+ 
++// Flip: where the ring on the ground is that marks this object.
++void object_mark_rect(int64_t obj, TigRect* rect)
++{
++    SDL_Point shift = flip_mark_shift(obj);
++    TigArtFrameData frame;
++    tig_art_id_t art_id;
++    int64_t x;
++    int64_t y;
++
++    SDL_zerop(rect);
++    tig_art_interface_id_create(MARK_ART, 0, 1, 0, &art_id);
++    if (tig_art_frame_data(art_id, &frame) != TIG_OK) {
++        return;
++    }
++
++    location_xy(obj_field_int64_get(obj, OBJ_F_LOCATION), &x, &y);
++    rect->x = (int)x + 40 + shift.x + obj_field_int32_get(obj, OBJ_F_OFFSET_X) + frame.offset_x - frame.hot_x;
++    rect->y = (int)y + 20 + shift.y + obj_field_int32_get(obj, OBJ_F_OFFSET_Y) + frame.offset_y - frame.hot_y;
++    rect->width = frame.width;
++    rect->height = frame.height;
++}
++
++// Flip: a ring on the ground around whoever or whatever is hard to tell. `gamelib` calls it
++// before anything that stands there is drawn.
++void object_mark_draw(GameDrawInfo* draw_info)
++{
++    TigArtBlitInfo blit_info = { 0 };
++    TigRectListNode* node;
++    TigRect rect;
++    TigRect src_rect;
++    TigRect dst_rect;
++    int64_t obj;
++    int index;
++
++    tig_art_interface_id_create(MARK_ART, 0, 1, 0, &(blit_info.art_id));
++    blit_info.flags = TIG_ART_BLT_BLEND_COLOR_CONST | TIG_ART_BLT_BLEND_ADD;
++    blit_info.src_rect = &src_rect;
++    blit_info.dst_rect = &dst_rect;
++
++    for (index = 0; flip_mark(index, &obj, &(blit_info.color)); index++) {
++        object_mark_rect(obj, &rect);
++        for (node = *draw_info->rects; node != NULL; node = node->next) {
++            if (tig_rect_intersection(&rect, &(node->rect), &dst_rect) == TIG_OK) {
++                src_rect = dst_rect;
++                src_rect.x -= rect.x;
++                src_rect.y -= rect.y;
++                object_enqueue_blit(&blit_info, 0);
++            }
++        }
++    }
++
++    object_flush_pending_blits();
++}
++
++// Flip: draws this object once more, see-through.
++static void object_shining_draw(int64_t obj, GameDrawInfo* draw_info)
++{
++    TigArtBlitInfo blit_info = { 0 };
++    TigRectListNode* node;
++    TigRect rect;
++    TigRect src_rect;
++    TigRect dst_rect;
++    int scale;
++
++    scale = obj_field_int32_get(obj, OBJ_F_BLIT_SCALE);
++    if ((obj_field_int32_get(obj, OBJ_F_FLAGS) & OF_SHRUNK) != 0) {
++        scale /= 2;
++    }
++
++    object_get_rect(obj, 0, &rect);
++    object_setup_blit(obj, &blit_info);
++    blit_info.flags &= ~(TIG_ART_BLT_BLEND_ALPHA_ANY);
++    blit_info.flags |= TIG_ART_BLT_BLEND_ALPHA_CONST;
++    blit_info.alpha[0] = 130;
++    blit_info.src_rect = &src_rect;
++    blit_info.dst_rect = &dst_rect;
++
++    for (node = *draw_info->rects; node != NULL; node = node->next) {
++        if (tig_rect_intersection(&rect, &(node->rect), &dst_rect) == TIG_OK) {
++            src_rect.x = object_scale_down(dst_rect.x - rect.x, scale);
++            src_rect.y = object_scale_down(dst_rect.y - rect.y, scale);
++            src_rect.width = object_scale_down(dst_rect.width, scale);
++            src_rect.height = object_scale_down(dst_rect.height, scale);
++            object_enqueue_blit(&blit_info, 0);
++        }
++    }
++}
++
++// Flip: whoever is hidden behind a tree, a wall or a roof shines through it.
++// `gamelib` calls it once the roofs are drawn.
++void object_shining_draw_all(GameDrawInfo* draw_info)
++{
++    int64_t obj;
++    int index;
++
++    for (index = 0; (obj = flip_shines_through(index)) != OBJ_HANDLE_NULL; index++) {
++        if (obj_handle_is_valid(obj)) {
++            object_shining_draw(obj, draw_info);
++        }
++    }
++
++    object_flush_pending_blits();
++}
++
+ // Draws the hover highlight that ends up *beneath* the objects.
+ //
+ // `gamelib` calls it between `tile_draw` and `object_draw`, so it is painted
+@@ -1984,7 +2092,12 @@ bool object_at_screen_pos(int x, int y, int64_t* obj_ptr, unsigned int flags)
+                                 continue;
+                             }
+ 
+-                            if (!object_editor) {
++                            // Flip: 0x04 asks what stands there to be seen, such as trees.
++                            if ((flags & 0x04) != 0) {
++                                if ((obj_flags & (OF_FLAT | OF_DONTDRAW)) != 0) {
++                                    continue;
++                                }
++                            } else if (!object_editor) {
+                                 if ((obj_flags & OF_CLICK_THROUGH) != 0) {
+                                     continue;
+                                 }

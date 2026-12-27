@@ -1,0 +1,115 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:22 -0500
+Subject: [PATCH] Create dropped gold before debiting it
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A failed drop could cost the player coins. Create the new stack
+before charging and destroy it if the debit fails.
+
+Local follow-up to Christophe Domergue’s payment investigation
+in Renaissance (Sustainable Use License 1.0):
+https://github.com/adraenor/arcanum-modern/commit/281f3b4c5246
+The drop checks are new. See also the report by oibox:
+https://github.com/alexbatalov/arcanum-ce/issues/64
+
+diff --git a/src/ui/inven_ui.c b/src/ui/inven_ui.c
+index e971f812baae75b2351b1353fa6179a7e6abc63b..e0c4a2e48dc222ee6f982263845ddcca170e9165 100755
+--- a/src/ui/inven_ui.c
++++ b/src/ui/inven_ui.c
+@@ -4292,13 +4292,21 @@ bool inven_ui_process_transfer_packet(Packet81* pkt)
+     if ((flags & 0x10) == 0) {
+         if (item_type == OBJ_TYPE_GOLD) {
+             if (!tig_net_is_active() || tig_net_is_host()) {
++                // What's dropped has to be there before it leaves the purse.
++                int64_t loc = obj_field_int64_get(v1, OBJ_F_LOCATION);
++                int64_t gold_obj = (flags & 0x06) != 0 ? item_gold_create(qty, loc) : OBJ_HANDLE_NULL;
++
++                if ((flags & 0x06) != 0 && gold_obj == OBJ_HANDLE_NULL) {
++                    return true;
++                }
+                 if (!item_gold_transfer(v1, v3, qty, v2)) {
++                    if (gold_obj != OBJ_HANDLE_NULL) {
++                        object_destroy(gold_obj);
++                    }
+                     return true;
+                 }
+ 
+                 if ((flags & 0x06) != 0) {
+-                    int64_t loc = obj_field_int64_get(v1, OBJ_F_LOCATION);
+-                    int64_t gold_obj = item_gold_create(qty, loc);
+                     if (v6 != OBJ_HANDLE_NULL) {
+                         int sound_id = sfx_item_sound(gold_obj, v1, OBJ_HANDLE_NULL, ITEM_SOUND_DROP);
+                         mp_gsound_play_sfx_for_obj(v6, sound_id);
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 3ea298aa7ac17d3b3d8280b1a00221fcb8e0c8b5..272101d95fc9df4a0ce048b58aed0ac49caa0f24 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1063,6 +1063,13 @@ set(INVEN_UI_TEST_DATA
+     inven_ui_drag_source_obj
+     inven_ui_pc_obj
+     inven_ui_target_obj
++    inven_ui_target_inventory_obj
++    inven_ui_pending_item_obj
++    inven_ui_pending_source_obj
++    inven_ui_pending_target_obj
++    inven_ui_pending_inventory_location
++    inven_ui_pending_cost
++    inven_ui_pending_flags
+ )
+ set(INVEN_UI_TEST_OBJ "${CMAKE_CURRENT_BINARY_DIR}/inven_ui_globalized.o")
+ set(_inven_ui_globalize_args "")
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index 65478cccac9c4467e6e985667838d8737b24676e..238d755daaa3b0e8dfc0fb7fe36b4b6274348bb0 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -497,8 +497,47 @@ TEST(a_shop_opens_though_its_gold_can_not_move)
+     obj_harness_destroy(merchant_obj);
+ }
+ 
++extern int64_t inven_ui_target_inventory_obj;
++extern int64_t inven_ui_pending_item_obj;
++extern int64_t inven_ui_pending_source_obj;
++extern int64_t inven_ui_pending_target_obj;
++extern int inven_ui_pending_inventory_location;
++extern int inven_ui_pending_cost;
++extern int inven_ui_pending_flags;
++
++TEST(a_drop_that_fails_costs_nothing)
++{
++    extern bool test_reject_object_creation;
++    int64_t pc = living(OBJ_TYPE_PC);
++    int64_t gold = obj_harness_create_proto(OBJ_TYPE_GOLD);
++    obj_field_int32_set(gold, OBJ_F_GOLD_QUANTITY, 40);
++    obj_field_handle_set(pc, OBJ_F_CRITTER_GOLD, gold);
++    obj_field_handle_set(gold, OBJ_F_ITEM_PARENT, pc);
++    obj_field_int32_set(gold, OBJ_F_FLAGS, OF_INVENTORY);
++
++    extern int64_t inven_ui_pc_obj;
++    inven_ui_pc_obj = pc;
++    inven_ui_pending_item_obj = gold;
++    inven_ui_pending_source_obj = pc;
++    inven_ui_pending_target_obj = OBJ_HANDLE_NULL;
++    inven_ui_pending_flags = 0x2; // Drop.
++    inven_ui_pending_cost = 0;
++    test_reject_object_creation = true;
++    inven_ui_send_transfer_packet(15);
++    test_reject_object_creation = false;
++    CHECK_INT(item_gold_get(pc), 40);
++
++    inven_ui_pc_obj = OBJ_HANDLE_NULL;
++    inven_ui_pending_item_obj = OBJ_HANDLE_NULL;
++    inven_ui_pending_source_obj = OBJ_HANDLE_NULL;
++    inven_ui_pending_flags = 0;
++    obj_harness_destroy(gold);
++    obj_harness_destroy(pc);
++}
++
+ void test_imports_suite(void)
+ {
++    RUN(a_drop_that_fails_costs_nothing);
+     RUN(a_shop_opens_though_its_gold_can_not_move);
+     RUN(a_queued_conversation_stops_when_the_speaker_is_attacked);
+     RUN(uap_uses_classic_plate_and_keeps_walking_shields);

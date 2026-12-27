@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:15 -0500
+Subject: [PATCH] Release scripts that remove themselves
+
+A one-shot script could leave its cache slot locked. It clears its
+number while running, so unlock the number that was passed to the
+loader. Run more scripts than the cache holds in the regression
+test.
+
+The engine with this change is licensed at 9e370473 below.
+
+Adapted under the Sustainable Use License 1.0:
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/cafd0073
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/9e370473
+
+Co-authored-by: cdomergue <8959036+cdomergue@users.noreply.github.com>
+
+diff --git a/src/game/script.c b/src/game/script.c
+index dcd5445559a11bdb362d53efc1027d24475dd549..e72556fe4fed3c4e6dbe2cbf464a7de54d13ede7 100755
+--- a/src/game/script.c
++++ b/src/game/script.c
+@@ -940,7 +940,9 @@ bool script_execute(ScriptInvocation* invocation)
+     state.invalid_operand = false;
+     memset(&(state.operand_error), 0, sizeof(state.operand_error));
+ 
+-    script_file = script_lock(invocation->script->num);
++    // An auto-removing script clears its number before unlock.
++    int locked_script_num = invocation->script->num;
++    script_file = script_lock(locked_script_num);
+     if (script_file != NULL) {
+         run_default = script_execute_file(invocation, script_file, flags, &state);
+ 
+@@ -948,7 +950,7 @@ bool script_execute(ScriptInvocation* invocation)
+             script_report_operand_error(&(state.operand_error));
+         }
+ 
+-        script_unlock(invocation->script->num);
++        script_unlock(locked_script_num);
+     } else {
+         run_default = true;
+     }
+diff --git a/tests/test_script.c b/tests/test_script.c
+index f877f22e3df05798d0a68a4ca8d59026207d3547..6c054fdc805c63f6684fe226acd5fd0a41674883 100644
+--- a/tests/test_script.c
++++ b/tests/test_script.c
+@@ -1240,6 +1240,43 @@ TEST(a_cache_with_every_script_in_use_grows_instead_of_quitting)
+     cache_test_clear();
+ }
+ 
++// An auto-removing script clears its own number before the VM returns.
++TEST(auto_removing_scripts_release_the_file_they_ran)
++{
++    enum { COUNT = 105 };
++    ScriptCondition entry = { 0 };
++    ScriptInvocation invocation = { 0 };
++    Script script = { 0 };
++    ScriptFile file = { 0 };
++    int released = 0;
++
++    entry.type = SCT_TRUE;
++    entry.action.type = SAT_DO_NOTHING;
++    file.flags = SF_AUTO_REMOVING;
++    file.num_entries = 1;
++    file.entries = &entry;
++    invocation.script = &script;
++
++    script_cache_capacity = COUNT;
++    script_cache_entries = CALLOC(COUNT, sizeof(*script_cache_entries));
++    for (int i = 0; i < COUNT; i++) {
++        script_cache_entries[i].script_id = i + 1;
++        script_cache_entries[i].file = &file;
++    }
++
++    for (int i = 0; i < COUNT; i++) {
++        script.num = i + 1;
++        script_execute(&invocation);
++        CHECK_INT(script.num, 0);
++        if (script_cache_entries[i].ref_count == 0) {
++            released++;
++        }
++    }
++    CHECK_INT(released, COUNT);
++    CHECK_INT(script_cache_capacity, COUNT);
++    cache_test_clear();
++}
++
+ extern int script_resolve_focus_obj(ScriptFocusObject type, int index, ScriptState* state, int64_t* objs, ObjectList* l);
+ 
+ // Card HW1: the group focus is the triggerer's followers and then the
+@@ -1292,6 +1329,7 @@ void test_script_suite(void)
+     RUN(a_script_that_has_run_is_released_for_eviction);
+     RUN(the_editor_does_not_release_a_script);
+     RUN(a_cache_with_every_script_in_use_grows_instead_of_quitting);
++    RUN(auto_removing_scripts_release_the_file_they_ran);
+     RUN(a_local_flag_value_of_two_sets_the_next_flag_up);
+     RUN(local_flags_past_31_wrap_as_the_original_shifts);
+     RUN(local_counters_past_3_wrap_as_the_original_shifts);

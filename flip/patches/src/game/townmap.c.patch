@@ -1,0 +1,124 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/townmap.c b/src/game/townmap.c
+index 221d33ee8670b8d537619dc6adbcfe0dbfe1bf68..2348db89914bda9f17fdf6ca28e5396c5356c88d 100755
+--- a/src/game/townmap.c
++++ b/src/game/townmap.c
+@@ -17,6 +17,7 @@ static bool townmap_tile_known_get(int map, int index);
+ static bool townmap_kstate_load(int map);
+ static void townmap_kstate_init(int map);
+ static bool townmap_kstate_flush(void);
++static void townmap_pictures_forget(void); // Flip:
+ 
+ /**
+  * "townmap.mes"
+@@ -160,6 +161,8 @@ void townmap_mod_unload(void)
+     // Reset known tiles array.
+     townmap_kstate_reset();
+ 
++    townmap_pictures_forget(); // Flip:
++
+     // Free townmap index.
+     if (townmap_entries != NULL) {
+         FREE(townmap_entries);
+@@ -638,9 +641,6 @@ void townmap_tile_known_set(int map, int index)
+  */
+ bool townmap_tile_known_get(int map, int index)
+ {
+-    const char* name;
+-    char path[TIG_MAX_PATH];
+-
+     // Load k-state for the specified map.
+     if (!townmap_kstate_load(map)) {
+         return false;
+@@ -651,14 +651,82 @@ bool townmap_tile_known_get(int map, int index)
+         return false;
+     }
+ 
+-    // Verify that the bitmap for this tile actually exist.
+-    name = townmap_name(map);
+-    snprintf(path, sizeof(path), "townmap\\%s\\%s%06d.bmp", name, name, index);
+-    if (!tig_file_exists(path, NULL)) {
+-        return false;
++    // Flip: check the cached list.
++    return townmap_tile_has_picture(map, index);
++}
++
++// ----- Flip: which tiles have a picture -----
++
++// Cache the current town's pictures instead of looking up each tile separately.
++static struct {
++    int map;
++    bool* tiles;
++    int count;
++} townmap_pictures = { TOWNMAP_NONE };
++
++static void townmap_pictures_forget(void)
++{
++    if (townmap_pictures.tiles != NULL) {
++        FREE(townmap_pictures.tiles);
++    }
++    townmap_pictures.tiles = NULL;
++    townmap_pictures.count = 0;
++    townmap_pictures.map = TOWNMAP_NONE;
++}
++
++static void townmap_pictures_find(int map)
++{
++    const char* name = townmap_name(map);
++    size_t length = strlen(name);
++    char pattern[TIG_MAX_PATH];
++    TownMapInfo tmi;
++    TigFileList files;
++    unsigned int index;
++
++    townmap_pictures_forget();
++    if (!townmap_info(map, &tmi)) {
++        return;
+     }
+ 
+-    return true;
++    townmap_pictures.map = map;
++    townmap_pictures.count = tmi.num_hor_tiles * tmi.num_vert_tiles;
++    townmap_pictures.tiles = (bool*)CALLOC(townmap_pictures.count, sizeof(bool));
++
++    // Such as "Tarant000123.bmp".
++    snprintf(pattern, sizeof(pattern), "townmap\\%s\\%s*.bmp", name, name);
++    tig_file_list_create(&files, pattern);
++    for (index = 0; index < files.count; index++) {
++        const char* path = files.entries[index].path;
++        int tile = strlen(path) == length + 10 ? SDL_atoi(path + length) : -1;
++
++        if (tile >= 0 && tile < townmap_pictures.count) {
++            townmap_pictures.tiles[tile] = true;
++        }
++    }
++    tig_file_list_destroy(&files);
++}
++
++bool townmap_tile_has_picture(int map, int index)
++{
++    if (map != townmap_pictures.map) {
++        townmap_pictures_find(map);
++    }
++
++    return index >= 0 && index < townmap_pictures.count && townmap_pictures.tiles[index];
++}
++
++unsigned int townmap_known_mark(int map)
++{
++    unsigned int mark = 0;
++    int index;
++
++    if (townmap_kstate_load(map)) {
++        for (index = 0; index < townmap_kstate_size; index++) {
++            mark = mark * 31 + townmap_kstate[index];
++        }
++    }
++
++    return mark;
+ }
+ 
+ /**

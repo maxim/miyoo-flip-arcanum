@@ -1,0 +1,148 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/intgame.c b/src/ui/intgame.c
+index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca96806c9fa4de 100644
+--- a/src/ui/intgame.c
++++ b/src/ui/intgame.c
+@@ -3,6 +3,7 @@
+ #include <stdio.h>
+ #include <string.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/bless.h"
+@@ -1210,6 +1211,7 @@ void intgame_reset(void)
+ {
+     int index;
+ 
++    flip_reset(); // Flip:
+     intgame_drag_move_active = 0;
+     // CE (card S1): a new game, a load or a controlled-character replacement
+     // all come through here, and none of them should inherit the last
+@@ -1315,6 +1317,7 @@ bool intgame_save(TigFile* stream)
+     if (!hotkey_ui_save(stream)) return false;
+     if (tig_file_fwrite(intgame_ui_primary_button_icons, sizeof(*intgame_ui_primary_button_icons), UI_PRIMARY_BUTTON_COUNT, stream) != UI_PRIMARY_BUTTON_COUNT) return false;
+     if (tig_file_fwrite(&intgame_map_button, sizeof(intgame_map_button), 1, stream) != 1) return false;
++    flip_actions_save(); // Flip:
+ 
+     return true;
+ }
+@@ -1337,6 +1340,7 @@ bool intgame_load(GameLoadInfo* load_info)
+     if (!hotkey_ui_load(load_info)) return false;
+     if (tig_file_fread(intgame_ui_primary_button_icons, sizeof(*intgame_ui_primary_button_icons), UI_PRIMARY_BUTTON_COUNT, load_info->stream) != UI_PRIMARY_BUTTON_COUNT) return false;
+     if (tig_file_fread(&intgame_map_button, sizeof(intgame_map_button), 1, load_info->stream) != 1) return false;
++    flip_actions_load(); // Flip:
+ 
+     for (btn = 0; btn < UI_PRIMARY_BUTTON_COUNT; btn++) {
+         intgame_refresh_primary_button(btn);
+@@ -4810,6 +4814,7 @@ void intgame_message_window_clear(void)
+ // 0x550750
+ void intgame_message_window_display_msg(UiMessage* ui_message)
+ {
++    flip_message(ui_message); // Flip:
+     intgame_message_history_add(ui_message);
+     if (intgame_message_window_display_func != NULL) {
+         intgame_message_window_display_func(ui_message);
+@@ -4823,6 +4828,8 @@ void intgame_message_window_display_str(int a1, char* str)
+ 
+     (void)a1;
+ 
++    flip_message_str(str); // Flip:
++
+     if (intgame_message_window_display_func != NULL) {
+         ui_message.type = UI_MSG_TYPE_FEEDBACK;
+         ui_message.str = str;
+@@ -5243,6 +5250,12 @@ void intgame_pc_lens_redraw(void)
+     TigRect src_rect;
+     TigRect dst_rect;
+ 
++    // Flip: while its window isn't shown, it would only have the picture drawn
++    // anew each frame.
++    if (tig_window_is_left_out(intgame_pc_lens.window_handle)) {
++        return;
++    }
++
+     if (intgame_pc_lens_video_buffer != NULL) {
+         tig_window_copy(intgame_pc_lens.window_handle,
+             intgame_pc_lens.rect,
+@@ -5804,6 +5817,7 @@ bool intgame_mode_set(IntgameMode mode)
+             obj = inven_ui_pending_item_obj_get();
+             item_flags_set(obj, OIF_NO_DISPLAY);
+             inven_ui_update(OBJ_HANDLE_NULL);
++            flip_quantity_asked(); // Flip:
+             break;
+         default:
+             break;
+@@ -6679,6 +6693,13 @@ bool intgame_dialog_begin(bool (*func)(TigMessage* msg))
+ {
+     intgame_dialog_process_event_func = func;
+     tc_show();
++
++    // Flip: "how many" and an item's target have a page beneath them. Its
++    // window would close, but its mode would come back after the talk.
++    if (intgame_mode_get() == INTGAME_MODE_QUANTITY || intgame_mode_get() == INTGAME_MODE_ITEM) {
++        intgame_mode_set(INTGAME_MODE_MAIN);
++    }
++
+     intgame_mode_set(INTGAME_MODE_MAIN);
+     intgame_mode_set(INTGAME_MODE_DIALOG);
+ 
+@@ -7053,6 +7074,7 @@ void intgame_examine_object(int64_t pc_obj, int64_t target_obj, char* str)
+ 
+     if (intgame_iso_window_type != ROTWIN_TYPE_CHAT) {
+         if (intgame_iso_window_type != ROTWIN_TYPE_MSG) {
++            if (!flip_enabled()) // Flip: the prompt has the name, and this would become a notice.
+             intgame_message_window_display_str(-1, str);
+         } else {
+             type = obj_field_int32_get(target_obj, OBJ_F_TYPE);
+@@ -7087,6 +7109,7 @@ void intgame_examine_object(int64_t pc_obj, int64_t target_obj, char* str)
+                 intgame_examine_critter(pc_obj, target_obj, str);
+                 break;
+             default:
++                if (!flip_enabled()) // Flip: the same here, such as for a trap.
+                 intgame_message_window_display_str(-1, str);
+                 break;
+             }
+@@ -8795,6 +8818,12 @@ void intgame_toggle_primary_button(UiPrimaryButton btn, bool on)
+     }
+ }
+ 
++// Flip: for the marks in Quick panels.
++bool intgame_primary_button_is_lit(UiPrimaryButton btn)
++{
++    return intgame_ui_primary_button_icons[btn] == intgame_ui_primary_button_highlighted_icons[btn];
++}
++
+ // 0x556B70
+ void intgame_set_map_button(UiPrimaryButton btn)
+ {
+@@ -9019,6 +9048,7 @@ void intgame_notify_item_inserted_or_removed(int64_t item_obj, bool removed, int
+     int index;
+     Hotkey* hotkey;
+ 
++    flip_favorites_item_moved(item_obj, removed); // Flip:
+     for (index = 0; index < 10; index++) {
+         hotkey = hotkey_ui_slot_get(index);
+         if (removed && hotkey->item_obj.obj == item_obj) {
+@@ -9722,3 +9752,18 @@ void intgame_show(void)
+ 
+     follower_ui_show();
+ }
++
++// ----- Flip: the question how many, answered by our own page -----
++
++int intgame_quantity_max(void)
++{
++    return intgame_max_quantity;
++}
++
++void intgame_quantity_answer(int quantity)
++{
++    if (quantity > 0) {
++        inven_ui_send_transfer_packet(quantity);
++    }
++    intgame_mode_set(INTGAME_MODE_MAIN);
++}

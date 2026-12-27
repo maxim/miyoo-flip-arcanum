@@ -1,0 +1,238 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/src/video.c b/first_party/tig/src/video.c
+index 06b67e79ca123f0db0eb436b104d3fa2968bb075..15c9bc154eca6666dbbee9a629384cc9fc5c0b19 100755
+--- a/first_party/tig/src/video.c
++++ b/first_party/tig/src/video.c
+@@ -88,6 +88,9 @@ static int dword_6103A4;
+ 
+ static TigFadeState tig_fade_state;
+ 
++// Flip: see `TigVideoPresenter`.
++static const TigVideoPresenter* tig_video_presenter;
++
+ // 0x51F330
+ int tig_video_init(TigInitInfo* init_info)
+ {
+@@ -254,8 +257,103 @@ static void tig_video_mark_dirty(const SDL_Rect* rect)
+     tig_video_dirty.h = y2 - tig_video_dirty.y;
+ }
+ 
++// Flip: the picture as it was last shown. A flip that would show the same again
++// does nothing.
++typedef struct TigVideoShown {
++    bool valid;
++    SDL_FRect view;
++    TigFadeState fade;
++    float gamma;
++    float lift;
++} TigVideoShown;
++
++static TigVideoShown tig_video_shown;
++
++// Flip: what changed outside the view. It's uploaded once the view gets there.
++static SDL_Rect tig_video_unseen;
++static bool tig_video_unseen_any;
++
++void tig_video_set_presenter(const TigVideoPresenter* presenter)
++{
++    tig_video_presenter = presenter;
++}
++
++// Flip: the whole pixels the view touches, and one more around them, because
++// scaling blends neighbors.
++static SDL_Rect tig_video_view_pixels(const SDL_FRect* view)
++{
++    SDL_Rect whole = { 0, 0, tig_video_state.surface->w, tig_video_state.surface->h };
++    SDL_Rect pixels;
++
++    pixels.x = (int)floorf(view->x) - 1;
++    pixels.y = (int)floorf(view->y) - 1;
++    pixels.w = (int)ceilf(view->x + view->w) + 1 - pixels.x;
++    pixels.h = (int)ceilf(view->y + view->h) + 1 - pixels.y;
++    SDL_GetRectIntersection(&pixels, &whole, &pixels);
++
++    return pixels;
++}
++
++// Flip: leaves only the visible part of what changed to be uploaded, and
++// remembers that there was more.
++static void tig_video_clip_dirty(const SDL_FRect* view, bool view_changed)
++{
++    SDL_Rect pixels = tig_video_view_pixels(view);
++    SDL_Rect visible;
++
++    if (view_changed && tig_video_unseen_any) {
++        tig_video_mark_dirty(&tig_video_unseen);
++        tig_video_unseen_any = false;
++    }
++
++    if (!tig_video_dirty_any) {
++        return;
++    }
++
++    tig_video_dirty_any = SDL_GetRectIntersection(&tig_video_dirty, &pixels, &visible);
++    if (!tig_video_dirty_any || !SDL_RectsEqual(&visible, &tig_video_dirty)) {
++        if (tig_video_unseen_any) {
++            SDL_GetRectUnion(&tig_video_unseen, &tig_video_dirty, &tig_video_unseen);
++        } else {
++            tig_video_unseen = tig_video_dirty;
++        }
++        tig_video_unseen_any = true;
++    }
++    tig_video_dirty = visible;
++}
++
++// Flip: decides what this flip shows. Returns false if the screen already shows
++// exactly that.
++static bool tig_video_prepare(SDL_FRect* view)
++{
++    TigVideoShown next;
++    bool top_changed;
++    bool view_changed;
++
++    memset(&next, 0, sizeof(next));
++    next.valid = true;
++    next.fade = tig_fade_state;
++    next.gamma = tig_video_gamma;
++    next.lift = tig_video_presenter->lift();
++    top_changed = tig_video_presenter->prepare(&(next.view));
++
++    view_changed = !tig_video_shown.valid || !SDL_RectsEqualFloat(&(next.view), &(tig_video_shown.view));
++    tig_video_clip_dirty(&(next.view), view_changed);
++
++    if (!top_changed
++        && !tig_video_dirty_any
++        && memcmp(&next, &tig_video_shown, sizeof(next)) == 0) {
++        return false;
++    }
++
++    tig_video_shown = next;
++    *view = next.view;
++    return true;
++}
++
+ void tig_video_invalidate_screen(void)
+ {
++    tig_video_shown.valid = false;
+     if (tig_video_state.surface != NULL) {
+         SDL_Rect whole = { 0, 0, tig_video_state.surface->w, tig_video_state.surface->h };
+ 
+@@ -365,9 +463,43 @@ int tig_video_fill(const TigRect* rect, tig_color_t color)
+     return TIG_OK;
+ }
+ 
++// Flip: draws the picture over itself, added the less the brighter it already is:
++// c + lift * c * (1 - c). The graphics card does it, for one more picture a frame.
++static void tig_video_draw_lift(SDL_Texture* texture, const SDL_FRect* shown_part, float lift)
++{
++    SDL_BlendMode usual;
++    SDL_BlendMode lifting = SDL_ComposeCustomBlendMode(
++        SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR,
++        SDL_BLENDFACTOR_ONE,
++        SDL_BLENDOPERATION_ADD,
++        SDL_BLENDFACTOR_ZERO,
++        SDL_BLENDFACTOR_ONE,
++        SDL_BLENDOPERATION_ADD);
++
++    SDL_GetTextureBlendMode(texture, &usual);
++    if (SDL_SetTextureBlendMode(texture, lifting)) {
++        SDL_SetTextureColorModFloat(texture, lift, lift, lift);
++        SDL_RenderTexture(tig_video_state.renderer, texture, shown_part, NULL);
++        SDL_SetTextureColorModFloat(texture, 1.0f, 1.0f, 1.0f);
++        SDL_SetTextureBlendMode(texture, usual);
++    }
++}
++
+ // 0x51F8F0
+ int tig_video_flip(void)
+ {
++    // Flip: which part of the picture to show, or NULL for all of it.
++    SDL_FRect view;
++    const SDL_FRect* shown_part = NULL;
++    SDL_Texture* picture = tig_video_state.texture;
++
++    if (tig_video_presenter != NULL) {
++        if (!tig_video_prepare(&view)) {
++            return TIG_OK;
++        }
++        shown_part = &view;
++    }
++
+     // CE (card HW1): only what was drawn since the last flip.
+     if (tig_video_dirty_any) {
+         SDL_UpdateTexture(tig_video_state.texture,
+@@ -379,26 +511,39 @@ int tig_video_flip(void)
+         tig_video_dirty_any = false;
+     }
+ 
++    // Flip: after the upload, and before anything is drawn to the screen.
++    if (tig_video_presenter != NULL) {
++        picture = tig_video_presenter->enlarge(tig_video_state.renderer, picture, &view);
++    }
++
+     SDL_RenderClear(tig_video_state.renderer);
+ 
+     // The brightness (`tig_video_set_gamma`): below 1 the frame is drawn
+     // dimmed; above 1 it is drawn again, added at the excess, which clamps at
+     // full as the original's ramp does.
+     if (tig_video_gamma < 1.0f) {
+-        SDL_SetTextureColorModFloat(tig_video_state.texture, tig_video_gamma, tig_video_gamma, tig_video_gamma);
++        SDL_SetTextureColorModFloat(picture, tig_video_gamma, tig_video_gamma, tig_video_gamma);
+     }
+-    SDL_RenderTexture(tig_video_state.renderer, tig_video_state.texture, NULL, NULL);
++    SDL_RenderTexture(tig_video_state.renderer, picture, shown_part, NULL);
+     if (tig_video_gamma < 1.0f) {
+-        SDL_SetTextureColorModFloat(tig_video_state.texture, 1.0f, 1.0f, 1.0f);
++        SDL_SetTextureColorModFloat(picture, 1.0f, 1.0f, 1.0f);
+     } else if (tig_video_gamma > 1.0f) {
+         SDL_BlendMode texture_blend_mode;
+ 
+-        SDL_GetTextureBlendMode(tig_video_state.texture, &texture_blend_mode);
+-        SDL_SetTextureBlendMode(tig_video_state.texture, SDL_BLENDMODE_ADD);
+-        SDL_SetTextureColorModFloat(tig_video_state.texture, tig_video_gamma - 1.0f, tig_video_gamma - 1.0f, tig_video_gamma - 1.0f);
+-        SDL_RenderTexture(tig_video_state.renderer, tig_video_state.texture, NULL, NULL);
+-        SDL_SetTextureColorModFloat(tig_video_state.texture, 1.0f, 1.0f, 1.0f);
+-        SDL_SetTextureBlendMode(tig_video_state.texture, texture_blend_mode);
++        SDL_GetTextureBlendMode(picture, &texture_blend_mode);
++        SDL_SetTextureBlendMode(picture, SDL_BLENDMODE_ADD);
++        SDL_SetTextureColorModFloat(picture, tig_video_gamma - 1.0f, tig_video_gamma - 1.0f, tig_video_gamma - 1.0f);
++        SDL_RenderTexture(tig_video_state.renderer, picture, shown_part, NULL);
++        SDL_SetTextureColorModFloat(picture, 1.0f, 1.0f, 1.0f);
++        SDL_SetTextureBlendMode(picture, texture_blend_mode);
++    }
++
++    // Flip: under the fade, so the game fades out as a whole.
++    if (tig_video_presenter != NULL) {
++        if (tig_video_shown.lift > 0.0f) {
++            tig_video_draw_lift(picture, shown_part, tig_video_shown.lift);
++        }
++        tig_video_presenter->draw(tig_video_state.renderer);
+     }
+ 
+     if (tig_fade_state.enabled) {
+@@ -1472,8 +1617,11 @@ bool tig_video_window_create(TigInitInfo* init_info)
+ 
+     float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+ 
+-    int window_width = (int)(init_info->width * scale);
+-    int window_height = (int)(init_info->height * scale);
++    // Flip: the window is as big as the presenter's screen, not the picture.
++    int screen_width = tig_video_presenter != NULL ? tig_video_presenter->width : init_info->width;
++    int screen_height = tig_video_presenter != NULL ? tig_video_presenter->height : init_info->height;
++    int window_width = (int)(screen_width * scale);
++    int window_height = (int)(screen_height * scale);
+ 
+ #if SDL_PLATFORM_ANDROID || SDL_PLATFORM_IOS
+     SDL_Rect display_bounds;
+@@ -1527,7 +1675,7 @@ bool tig_video_window_create(TigInitInfo* init_info)
+         return false;
+     }
+ 
+-    if (!SDL_SetRenderLogicalPresentation(renderer, init_info->width, init_info->height, SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
++    if (!SDL_SetRenderLogicalPresentation(renderer, screen_width, screen_height, SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
+         SDL_DestroyRenderer(renderer);
+         SDL_DestroyWindow(window);
+         return false;

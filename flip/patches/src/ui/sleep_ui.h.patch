@@ -1,0 +1,23 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/sleep_ui.h b/src/ui/sleep_ui.h
+index c19a54933300ddc6e40b7c8222c86e4c188056a1..e89e82bfd4d5ff1743e8c2535146c877a88ca079 100755
+--- a/src/ui/sleep_ui.h
++++ b/src/ui/sleep_ui.h
+@@ -12,4 +12,14 @@ void sleep_ui_close(void);
+ bool sleep_ui_is_active(void);
+ bool sleep_ui_process_callback(TimeEvent* timeevent);
+ 
++// Flip: for the list in large type (flip/sleep.c).
++bool sleep_ui_is_asleep(void);
++bool sleep_ui_is_waiting(void);
++int sleep_ui_option_count(void);
++const char* sleep_ui_option_name(int index);
++void sleep_ui_option_choose(int index);
++
++// Why the hero can't sleep or wait where they stand, or NULL.
++const char* sleep_ui_refusal(void);
++
+ #endif /* ARCANUM_UI_SLEEP_UI_H_ */

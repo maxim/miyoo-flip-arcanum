@@ -1,0 +1,348 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/item.c b/src/game/item.c
+index 7cb54ff710bd989060c8a6d32b53bb656bdbbf55..118c3f2af14a75fb7097a0690532e308997c8a80 100644
+--- a/src/game/item.c
++++ b/src/game/item.c
+@@ -2,6 +2,7 @@
+ 
+ #include <limits.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/anim.h"
+ #include "game/background.h"
+ #include "game/combat.h"
+@@ -53,14 +54,12 @@ static int64_t item_find_key_ring(int64_t critter_obj);
+ static bool item_check_invensource_buy_list(int64_t item_obj, int64_t buyer_npc_obj);
+ static int item_check_remove_worn(int64_t obj);
+ static tig_art_id_t item_wield_attack_art_id(int64_t critter_obj);
+-static int64_t item_ammo_obj(int64_t obj, int ammo_type);
+ static bool item_armor_critter_aid(int64_t a1, int64_t a2, tig_art_id_t* art_id_ptr);
+ static bool item_key_ring_add(int64_t parent_obj, int64_t key_obj);
+ static void item_key_ring_absorb_key(int64_t key_obj, int64_t key_ring_obj);
+ static void item_key_ring_merge(int64_t critter_obj, int64_t incoming_key_ring_obj);
+ static void item_key_ring_refresh_art(int64_t key_ring_obj);
+ static bool item_insert_into_junk_pile(int64_t obj, int64_t loc);
+-static char* item_error_str(int reason);
+ static int find_free_inv_loc_horizontal(int64_t item_obj, int64_t parent_obj, int* slots);
+ static int find_free_inv_loc_vertical(int64_t item_obj, int64_t parent_obj, int* slots);
+ static void item_equipped(int64_t item_obj, int64_t parent_obj, int inventory_location);
+@@ -667,6 +666,14 @@ bool item_transfer(int64_t item_obj, int64_t critter_obj)
+     return item_transfer_ex(item_obj, critter_obj, -1);
+ }
+ 
++// Flip: report failed handovers only for party members.
++void item_hand_over(int64_t item_obj, int64_t critter_obj)
++{
++    if (!item_transfer(item_obj, critter_obj)) {
++        flip_news_left(critter_obj, item_obj);
++    }
++}
++
+ // 0x461810
+ bool item_transfer_ex(int64_t item_obj, int64_t critter_obj, int inventory_location)
+ {
+@@ -2871,7 +2878,7 @@ bool item_gold_transfer(int64_t from_obj, int64_t to_obj, int qty, int64_t gold_
+                 return false;
+             }
+             if (from_obj == OBJ_HANDLE_NULL) {
+-                item_transfer(created, to_obj);
++                item_hand_over(created, to_obj);
+             } else if (!item_transfer(created, to_obj)) {
+                 object_destroy(created);
+                 return false;
+@@ -4363,13 +4370,178 @@ bool item_inventory_slots_has_room_for(int64_t item_obj, int64_t parent_obj, int
+     return true;
+ }
+ 
++// Flip: something in a pack and where it goes, for `item_arrange_inventory` and
++// for finding room. What's worn or on a hotkey isn't among them.
++typedef struct LooseItem {
++    int64_t obj;
++    int width;
++    int height;
++    int inventory_location;
++} LooseItem;
++
++#define MAX_LOOSE_ITEMS 960
++
++static LooseItem loose_item(int64_t item_obj)
++{
++    LooseItem item = { item_obj, 1, 1, -1 };
++
++    item_inv_icon_size(item_obj, &(item.width), &(item.height));
++    return item;
++}
++
++static int loose_items_get(int64_t parent_obj, LooseItem* items)
++{
++    bool is_container = obj_field_int32_get(parent_obj, OBJ_F_TYPE) == OBJ_TYPE_CONTAINER;
++    int num_fld = is_container ? OBJ_F_CONTAINER_INVENTORY_NUM : OBJ_F_CRITTER_INVENTORY_NUM;
++    int list_fld = is_container ? OBJ_F_CONTAINER_INVENTORY_LIST_IDX : OBJ_F_CRITTER_INVENTORY_LIST_IDX;
++    int64_t objs[MAX_LOOSE_ITEMS];
++    int cnt = obj_field_int32_get(parent_obj, num_fld);
++    int idx;
++
++    for (idx = 0; idx < cnt; idx++) {
++        objs[idx] = obj_arrayfield_handle_get(parent_obj, list_fld, idx);
++    }
++
++    // The last one takes the place of one that's left out, as in the original.
++    idx = 0;
++    while (idx < cnt) {
++        int inventory_location = item_inventory_location_get(objs[idx]);
++
++        if (IS_WEAR_INV_LOC(inventory_location) || IS_HOTKEY_INV_LOC(inventory_location)) {
++            objs[idx] = objs[--cnt];
++        } else {
++            items[idx] = loose_item(objs[idx]);
++            idx++;
++        }
++    }
++
++    return cnt;
++}
++
++// The big ones first.
++static void loose_items_sort(LooseItem* items, int cnt)
++{
++    int idx;
++    int other;
++
++    for (idx = 0; idx < cnt; idx++) {
++        for (other = idx + 1; other < cnt; other++) {
++            if (items[other].height > items[idx].height
++                || (items[other].height == items[idx].height && items[other].width > items[idx].width)) {
++                LooseItem item = items[idx];
++
++                items[idx] = items[other];
++                items[other] = item;
++            }
++        }
++    }
++}
++
++// Finds a place for each of them in an empty pack, without moving anything yet.
++// Returns false if they don't all fit in this order.
++static bool loose_items_plan(LooseItem* items, int cnt, int64_t parent_obj, bool vertical)
++{
++    int slots[960];
++    int idx;
++
++    memset(slots, 0, sizeof(slots));
++
++    for (idx = 0; idx < cnt; idx++) {
++        items[idx].inventory_location = vertical
++            ? find_free_inv_loc_vertical(items[idx].obj, parent_obj, slots)
++            : find_free_inv_loc_horizontal(items[idx].obj, parent_obj, slots);
++        if (items[idx].inventory_location == -1) {
++            return false;
++        }
++
++        item_inventory_slots_set(items[idx].obj, items[idx].inventory_location, slots, 1);
++    }
++
++    return true;
++}
++
++static int loose_items_find(const LooseItem* items, int cnt, int64_t item_obj)
++{
++    int idx;
++
++    for (idx = 0; idx < cnt; idx++) {
++        if (items[idx].obj == item_obj) {
++            return idx;
++        }
++    }
++
++    return -1;
++}
++
++// `except_obj` isn't in the pack yet.
++static void loose_items_move(const LooseItem* items, int cnt, int64_t parent_obj, int64_t except_obj)
++{
++    int idx;
++
++    for (idx = 0; idx < cnt; idx++) {
++        if (items[idx].obj != except_obj) {
++            obj_field_int32_set(items[idx].obj, OBJ_F_ITEM_INV_LOCATION, items[idx].inventory_location);
++        }
++    }
++
++    mp_ui_update_inven(parent_obj);
++}
++
++// Flip: the pack is a list there, so nobody can see why something wouldn't fit
++// or push things together. So the player and the followers do that by themselves,
++// but only if it makes room, and only if it's really coming in (`moves`).
++static int find_free_inv_loc_when_tidy(int64_t item_obj, int64_t parent_obj, bool moves)
++{
++    static bool is_moving;
++    LooseItem items[MAX_LOOSE_ITEMS + 1];
++    int attempt;
++
++    // Showing the new order may ask for room again, while this place is promised.
++    if ((moves && is_moving)
++        || !flip_enabled()
++        || !(player_is_local_pc_obj(parent_obj) || critter_pc_leader_get(parent_obj) != OBJ_HANDLE_NULL)) {
++        return -1;
++    }
++
++    // In rows, then in columns. If the new thing doesn't fit among the others by
++    // its size, it may still fit in what they leave free.
++    for (attempt = 0; attempt < 4; attempt++) {
++        int cnt = loose_items_get(parent_obj, items);
++        bool is_new = loose_items_find(items, cnt, item_obj) == -1;
++
++        if (is_new) {
++            items[cnt++] = loose_item(item_obj);
++        }
++        loose_items_sort(items, is_new && attempt >= 2 ? cnt - 1 : cnt);
++
++        if (loose_items_plan(items, cnt, parent_obj, attempt % 2 != 0)) {
++            if (moves) {
++                is_moving = true;
++                loose_items_move(items, cnt, parent_obj, is_new ? item_obj : OBJ_HANDLE_NULL);
++                is_moving = false;
++            }
++            return items[loose_items_find(items, cnt, item_obj)].inventory_location;
++        }
++    }
++
++    return -1;
++}
++
++static int find_free_inv_loc(int64_t item_obj, int64_t parent_obj, bool moves)
++{
++    int slots[960];
++    int inventory_location;
++
++    item_inventory_slots_get(parent_obj, slots);
++    inventory_location = find_free_inv_loc_horizontal(item_obj, parent_obj, slots);
++
++    return inventory_location != -1 ? inventory_location : find_free_inv_loc_when_tidy(item_obj, parent_obj, moves);
++}
++
+ // 0x4664C0
+ int item_find_free_inv_loc_for_insertion(int64_t item_obj, int64_t parent_obj)
+ {
+-    int slots[960];
+-
+-    item_inventory_slots_get(parent_obj, slots);
+-    return find_free_inv_loc_horizontal(item_obj, parent_obj, slots);
++    return find_free_inv_loc(item_obj, parent_obj, true);
+ }
+ 
+ // 0x466510
+@@ -4399,7 +4571,8 @@ int item_check_insert(int64_t item_obj, int64_t parent_obj, int* inventory_locat
+         inventory_location = 0;
+     } else {
+         if (inventory_location == -1) {
+-            inventory_location = item_find_free_inv_loc_for_insertion(item_obj, parent_obj);
++            // Flip: whoever doesn't want to know the place only asks.
++            inventory_location = find_free_inv_loc(item_obj, parent_obj, inventory_location_ptr != NULL);
+             if (inventory_location == -1) {
+                 return ITEM_CANNOT_NO_ROOM;
+             }
+@@ -4726,86 +4899,17 @@ bool item_insert_into_junk_pile(int64_t obj, int64_t loc)
+ // 0x4670A0
+ void item_arrange_inventory(int64_t parent_obj, bool vertical)
+ {
+-    int inventory_num_fld;
+-    int inventory_list_fld;
+-    int cnt;
+-    int idx;
+-    int64_t item_obj;
+-    int64_t items[960];
+-    int slots[960];
+-    int inventory_locations[960];
+-    int inventory_location;
+-
+-    if (obj_field_int32_get(parent_obj, OBJ_F_TYPE) == OBJ_TYPE_CONTAINER) {
+-        inventory_num_fld = OBJ_F_CONTAINER_INVENTORY_NUM;
+-        inventory_list_fld = OBJ_F_CONTAINER_INVENTORY_LIST_IDX;
+-    } else {
+-        inventory_num_fld = OBJ_F_CRITTER_INVENTORY_NUM;
+-        inventory_list_fld = OBJ_F_CRITTER_INVENTORY_LIST_IDX;
+-    }
+-
+-    cnt = obj_field_int32_get(parent_obj, inventory_num_fld);
+-    if (cnt == 0) {
+-        return;
+-    }
+-
+-    for (idx = 0; idx < cnt; idx++) {
+-        items[idx] = obj_arrayfield_handle_get(parent_obj, inventory_list_fld, idx);
+-    }
+-
+-    for (idx = 0; idx < cnt; idx++) {
+-        inventory_location = item_inventory_location_get(items[idx]);
+-        if (IS_WEAR_INV_LOC(inventory_location)
+-            || IS_HOTKEY_INV_LOC(inventory_location)) {
+-            item_obj = items[cnt - 1];
+-            items[cnt - 1] = items[idx];
+-            items[idx] = item_obj;
+-            cnt--;
+-            idx--;
+-        }
+-    }
++    LooseItem items[MAX_LOOSE_ITEMS];
++    int cnt = loose_items_get(parent_obj, items);
+ 
+     if (cnt == 0) {
+         return;
+     }
+ 
+-    for (idx = 1; idx < cnt; idx++) {
+-        for (int j = idx; j < cnt; j++) {
+-            int prev_width;
+-            int prev_height;
+-            int width;
+-            int height;
+-
+-            item_inv_icon_size(items[idx - 1], &prev_width, &prev_height);
+-            item_inv_icon_size(items[j], &width, &height);
+-
+-            if (height > prev_height
+-                || (height == prev_height && width > prev_width)) {
+-                item_obj = items[idx - 1];
+-                items[idx - 1] = items[j];
+-                items[j] = item_obj;
+-            }
+-        }
++    loose_items_sort(items, cnt);
++    if (loose_items_plan(items, cnt, parent_obj, vertical)) {
++        loose_items_move(items, cnt, parent_obj, OBJ_HANDLE_NULL);
+     }
+-
+-    memset(slots, 0, sizeof(slots));
+-
+-    for (idx = 0; idx < cnt; idx++) {
+-        inventory_locations[idx] = vertical
+-            ? find_free_inv_loc_vertical(items[idx], parent_obj, slots)
+-            : find_free_inv_loc_horizontal(items[idx], parent_obj, slots);
+-        if (inventory_locations[idx] == -1) {
+-            return;
+-        }
+-
+-        item_inventory_slots_set(items[idx], inventory_locations[idx], slots, 1);
+-    }
+-
+-    for (idx = 0; idx < cnt; idx++) {
+-        obj_field_int32_set(items[idx], OBJ_F_ITEM_INV_LOCATION, inventory_locations[idx]);
+-    }
+-
+-    mp_ui_update_inven(parent_obj);
+ }
+ 
+ // 0x4673B0
+@@ -4861,6 +4965,7 @@ bool item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc
+         return true;
+     }
+ 
++    // Flip: paid first, or there's no service.
+     if (!item_gold_transfer(pc_obj, npc_obj, cost, OBJ_HANDLE_NULL)) {
+         return false;
+     }

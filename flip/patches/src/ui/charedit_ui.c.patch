@@ -1,0 +1,139 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/charedit_ui.c b/src/ui/charedit_ui.c
+index d783576fcc4a988b705d37c505254ed91c9c194c..8968d7206831cc03810ac6935e060fcafcbc49fa 100755
+--- a/src/ui/charedit_ui.c
++++ b/src/ui/charedit_ui.c
+@@ -4004,3 +4004,130 @@ void charedit_error_skill_at_min(void)
+     charedit_error_msg.str = charedit_errors[CHAREDIT_ERR_SKILL_AT_MIN];
+     intgame_message_window_display_msg(&charedit_error_msg);
+ }
++
++// ----- Flip: what our own page uses of this window -----
++
++int64_t charedit_obj_get(void)
++{
++    return charedit_obj;
++}
++
++bool charedit_can_change(void)
++{
++    return charedit_mode != CHAREDIT_MODE_PASSIVE;
++}
++
++bool charedit_is_creating(void)
++{
++    return charedit_mode == CHAREDIT_MODE_CREATE || charedit_mode == CHAREDIT_MODE_3;
++}
++
++// The window's own buttons know all the rules.
++void charedit_row_change(int row, bool more)
++{
++    TigMessage msg = { 0 };
++
++    msg.type = TIG_MESSAGE_BUTTON;
++    msg.data.button.state = TIG_BUTTON_STATE_PRESSED;
++    msg.data.button.button_handle = more
++        ? charedit_stats_plus_buttons[row].button_handle
++        : charedit_stats_minus_buttons[row].button_handle;
++
++    if (msg.data.button.button_handle != TIG_BUTTON_HANDLE_INVALID) {
++        charedit_window_message_filter(&msg);
++    }
++}
++
++bool charedit_row_can_take_back(int row)
++{
++    int stat = charedit_stats_minus_buttons[row].art_num;
++
++    return charedit_stat_value_get(charedit_obj, stat) > charedit_initial_stat_values[stat];
++}
++
++int charedit_row_stat(int row)
++{
++    return charedit_stat_row_to_stat[row];
++}
++
++static void charedit_refuse(int error)
++{
++    charedit_error_msg.str = charedit_errors[error];
++    intgame_message_window_display_msg(&charedit_error_msg);
++}
++
++void charedit_skill_change(int skill, bool more)
++{
++    if (more) {
++        skill_ui_inc_skill(charedit_obj, skill);
++    } else if (charedit_skill_can_take_back(skill)) {
++        skill_ui_dec_skill(charedit_obj, skill);
++    } else {
++        charedit_refuse(CHAREDIT_ERR_SKILL_AT_ACCEPTED_LEVEL);
++    }
++}
++
++bool charedit_skill_can_take_back(int skill)
++{
++    if (IS_TECH_SKILL(skill)) {
++        skill = GET_TECH_SKILL(skill);
++        return tech_skill_points_get(charedit_obj, skill) > charedit_initial_tech_skill_points[skill];
++    }
++
++    return basic_skill_points_get(charedit_obj, skill) > charedit_initial_basic_skill_points[skill];
++}
++
++void charedit_tech_change(int tech, bool more)
++{
++    if (more) {
++        tech_ui_inc_degree(charedit_obj, tech);
++    } else if (charedit_tech_can_take_back(tech)) {
++        tech_ui_dec_degree(charedit_obj, tech);
++    } else {
++        charedit_refuse(CHAREDIT_ERR_SKILL_AT_ACCEPTED_LEVEL);
++    }
++}
++
++bool charedit_tech_can_take_back(int tech)
++{
++    return tech_degree_get(charedit_obj, tech) > charedit_initial_tech_degrees[tech];
++}
++
++void charedit_college_change(int college, bool more)
++{
++    int level = spell_college_level_get(charedit_obj, college);
++
++    if (more) {
++        if (level < 5) {
++            spell_ui_add(charedit_obj, 5 * college + level);
++        }
++    } else if (charedit_college_can_take_back(college)) {
++        spell_ui_remove(charedit_obj, 5 * college + level - 1);
++    } else {
++        charedit_refuse(CHAREDIT_ERR_SPELL_AT_ACCEPTED_LEVEL);
++    }
++}
++
++bool charedit_college_can_take_back(int college)
++{
++    return spell_college_level_get(charedit_obj, college) > charedit_initial_college_levels[college];
++}
++
++int charedit_scheme_count(void)
++{
++    return charedit_num_schemes;
++}
++
++int charedit_scheme_get(int index, const char** name)
++{
++    *name = charedit_scheme_names[index];
++    return charedit_scheme_ids[index];
++}
++
++const char* charedit_hint_text(int hint)
++{
++    MesFileEntry mes_file_entry;
++
++    mes_file_entry.num = hint;
++    return mes_search(charedit_mes_file, &mes_file_entry) ? mes_file_entry.str : "";
++}

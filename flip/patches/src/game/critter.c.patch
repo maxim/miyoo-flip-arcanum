@@ -1,0 +1,32 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/critter.c b/src/game/critter.c
+index f5addfa67575161d66ef233173fa45e74b712aa9..9121141702c0539274088f055db974288def19b6 100644
+--- a/src/game/critter.c
++++ b/src/game/critter.c
+@@ -1,5 +1,7 @@
++#include "flip/flip.h" // Flip:
+ #include "game/critter.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/a_name.h"
+ #include "game/ai.h"
+ #include "game/anim.h"
+@@ -780,6 +782,7 @@ void critter_notify_killed(int64_t victim_obj, int64_t killer_obj, int anim)
+ 
+     // Notify text floater system of kill.
+     tf_notify_killed(victim_obj);
++    flip_news_death(victim_obj); // Flip:
+ 
+     // Execute death script.
+     if (!object_script_execute(killer_obj, victim_obj, OBJ_HANDLE_NULL, SAP_DYING, 0)) {
+@@ -790,6 +793,7 @@ void critter_notify_killed(int64_t victim_obj, int64_t killer_obj, int anim)
+         return;
+     }
+ 
++    flip_log_death(victim_obj); // Flip:
+     combat_critter_deactivate_combat_mode(victim_obj);
+     obj_field_int32_set(victim_obj, OBJ_F_CRITTER_DEATH_TIME, datetime_current_second());
+     magictech_interrupt_runs_for_obj(victim_obj);

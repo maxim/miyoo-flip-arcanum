@@ -1,0 +1,64 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/magictech.c b/src/game/magictech.c
+index 8723e513baf52749d7ceac5afe8944ba2151de7e..8467a1d70246bdfca22d627e90f07697a6006b99 100644
+--- a/src/game/magictech.c
++++ b/src/game/magictech.c
+@@ -1,3 +1,4 @@
++#include "flip/flip.h" // Flip:
+ #include "game/magictech.h"
+ 
+ #include <stdio.h>
+@@ -66,6 +67,7 @@ typedef struct MagicTechSummonTable {
+ static bool magictech_run_info_save(MagicTechRunInfo* run_info, TigFile* stream);
+ static bool magictech_run_info_load(MagicTechRunInfo* run_info, TigFile* stream);
+ static bool magictech_load_spell_list(int a1, const char* path, int a3);
++static void magictech_limit_harm(void); // Flip:
+ static bool magictech_effects_load_all(int a1, const char* a2, int a3);
+ static void magictech_load_spell(mes_file_handle_t msg_file, MagicTechInfo* info, int num, int magictech);
+ static void magictech_load_spell_effects(mes_file_handle_t msg_file, MagicTechInfo* info, int num, int magictech);
+@@ -962,6 +964,9 @@ bool magictech_post_init(GameInitInfo* init_info)
+         magictech_initialized = false;
+         return false;
+     }
++    if (feature_enabled(FEATURE_HARM_LIMIT)) {
++        magictech_limit_harm(); // Flip:
++    }
+ 
+     return true;
+ }
+@@ -1454,6 +1459,24 @@ void magictech_cheat_mode_on(void)
+     magictech_cheat_mode = true;
+ }
+ 
++// Flip: cap each initial damage component, not the final hit. In our test fights,
++// 30 made Harm win about as often as a bow.
++#define HARM_LIMIT 30
++
++void magictech_limit_harm(void)
++{
++    MagicTechComponentList* parts = &(magictech_spells[SPELL_HARM].components[MAGICTECH_ACTION_BEGIN]);
++    int index;
++
++    for (index = 0; index < parts->cnt; index++) {
++        MagicTechComponentInfo* part = &(parts->entries[index]);
++
++        if (part->type == MTC_DAMAGE && part->data.damage.damage_max > HARM_LIMIT) {
++            part->data.damage.damage_max = HARM_LIMIT;
++        }
++    }
++}
++
+ // 0x44FE30
+ bool magictech_load_spell_list(int a1, const char* path, int a3)
+ {
+@@ -3071,6 +3094,7 @@ void MTComponentDamage_ProcFunc(void)
+     }
+ 
+     combat_context_init(magictech_cur_run_info->parent_obj.obj, magictech_cur_target_ctx.target_obj, &combat);
++    flip_log_spell(combat.attacker_obj, combat.target_obj, magictech_cur_run_info->spell); // Flip:
+ 
+     combat.dam_flags |= magictech_cur_component->data.damage.damage_flags;
+ 

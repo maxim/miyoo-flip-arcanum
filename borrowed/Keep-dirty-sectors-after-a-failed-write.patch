@@ -1,0 +1,178 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:21 -0500
+Subject: [PATCH] Keep dirty sectors after a failed write
+
+Eviction or a flush could discard the only copy of a changed sector.
+Keep it in cache if writing fails. Also propagate block-file write
+and close failures so a partial snapshot is not reported as saved.
+
+This uses the existing retry path. See the licensed engine at
+9e370473.
+
+Adapted under the Sustainable Use License 1.0:
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/b0f6a683
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/9e370473
+
+Co-authored-by: cdomergue <8959036+cdomergue@users.noreply.github.com>
+
+diff --git a/src/game/sector.c b/src/game/sector.c
+index 723e0e85e40eee9b3ad5b535c3d4f6a4b9f095b4..06cbd8a6f14853b1402eadc1c8b9a809ba4d648a 100755
+--- a/src/game/sector.c
++++ b/src/game/sector.c
+@@ -971,7 +971,12 @@ bool sector_lock(int64_t id, Sector** sector_ptr)
+             tig_debug_printf("Sector cache full, removing oldest (%llu)...\n",
+                 (unsigned long long)sector_cache_entries[sector_cache_indexes[oldest]].sector.id);
+ 
+-            sector_save_func(&(sector_cache_entries[sector_cache_indexes[oldest]].sector));
++            // Never evict the only
++            // dirty copy when its write fails. Let the next save retry.
++            if (!sector_save_func(&(sector_cache_entries[sector_cache_indexes[oldest]].sector))) {
++                in_sector_lock = false;
++                return false;
++            }
+             sector_cache_evict(&(sector_cache_entries[sector_cache_indexes[oldest]].sector));
+             sector_cache_entries[sector_cache_indexes[oldest]].used = false;
+ 
+@@ -1076,6 +1081,7 @@ bool sector_flush(unsigned int flags)
+         if (cache_entry->refcount == 0) {
+             if (!sector_save_func(&(cache_entry->sector))) {
+                 ok = false;
++                continue;
+             }
+             if ((flags & 0x1) == 0) {
+                 sector_cache_evict(&(cache_entry->sector));
+@@ -1093,8 +1099,9 @@ bool sector_flush(unsigned int flags)
+         }
+     }
+ 
+-    sector_block_save_internal();
+-    return ok;
++    // A partial sector snapshot
++    // must not be archived as a successful save.
++    return sector_block_save_internal() && ok;
+ }
+ 
+ // 0x4D0DE0
+@@ -2418,7 +2425,7 @@ bool sector_block_save_internal(void)
+                 return false;
+             }
+ 
+-            tig_file_fclose(stream);
++            if (tig_file_fclose(stream) != 0) return false;
+         } else {
+             snprintf(path, sizeof(path), "%s\\null.sbf", sector_save_path);
+ 
+@@ -2427,8 +2434,8 @@ bool sector_block_save_internal(void)
+                 return false;
+             }
+ 
+-            tig_file_fputc(1, stream);
+-            tig_file_fclose(stream);
++            bool written = tig_file_fputc(1, stream) != EOF;
++            if (tig_file_fclose(stream) != 0 || !written) return false;
+         }
+ 
+         sector_blocked_sectors_changed = false;
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index e9430c8b859bb8c7e1532276da318861f4bf0ee2..2fa8cada93d61fdf7f21083aff78706c6ca854e1 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1205,7 +1205,7 @@ add_dependencies(arcanum-tests arcanum-tc-test-obj)
+ # without the case itself overrunning. `area.c`'s flags likewise, for
+ # test_area.c.
+ # The map-cache fixture supplies a module and patch without booting the game.
+-foreach(_oor reputation:reputations rumor:rumor_qstate area:area_flags timeevent:timeevent_time
++foreach(_oor reputation:reputations rumor:rumor_qstate area:area_flags sector:sector_cache_size:sector_cache_capacity:sector_save_func:sector_load_func timeevent:timeevent_time
+         gamelib:gamelib_mod_guid:gamelib_mod_guid_valid:gamelib_mod_dir_path:gamelib_mod_patch_paths)
+     string(REPLACE ":" ";" _oor "${_oor}")
+     list(POP_FRONT _oor _oor_src)
+@@ -1306,6 +1306,7 @@ target_link_options(arcanum-tests PRIVATE
+     "-Wl,--wrap=tile_art_id_at"
+     # test_compare_fixes: no slot dump from the null asserts (#388, #389).
+     "-Wl,--wrap=anim_stats"
++    "-Wl,--wrap=map_is_valid"
+     "-Wl,--wrap=object_script_execute"
+     "-Wl,--wrap=item_remove"
+     "-Wl,--wrap=item_transfer"
+diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
+index 3512a98d4b7e84ccbe85111a89284f494c0abadc..cb6c874d71394c38752eb8ff6c81e75a50b5ce34 100644
+--- a/tests/test_save_slot.c
++++ b/tests/test_save_slot.c
+@@ -257,6 +257,66 @@ static void check_generation(bool is_new, bool old_exists)
+     check_text(path, is_new ? "new metadata" : "old metadata");
+ }
+ 
++#include "game/sector.h"
++
++static bool sector_fixture;
++static int loads;
++extern unsigned int sector_cache_capacity;
++extern unsigned int sector_cache_size;
++extern bool (*sector_save_func)(Sector*);
++extern bool (*sector_load_func)(int64_t, Sector*);
++
++bool __real_map_is_valid(void);
++bool __wrap_map_is_valid(void)
++{
++    return sector_fixture || __real_map_is_valid();
++}
++static bool fake_sector_load(int64_t id, Sector* sector)
++{
++    loads++;
++    return true;
++}
++static bool reject_sector_write(Sector* sector)
++{
++    return false;
++}
++
++TEST(sector_failures_retain_the_dirty_copy_for_retry)
++{
++    begin(false);
++    GameInitInfo init = { 0 };
++    Sector* sector;
++    CHECK(sector_init(&init));
++    sector_fixture = true;
++    sector_map_name_set("source", "source");
++    sector_block_set(1, true);
++    fail_open = "map.sbf";
++    CHECK(!sector_flush(1));
++    fail_open = NULL;
++    fail_close = "map.sbf";
++    CHECK(!sector_flush(1));
++    fail_close = NULL;
++    CHECK(sector_flush(1));
++    CHECK(tig_file_exists("source\\map.sbf", NULL));
++    sector_block_init();
++
++    sector_load_func = fake_sector_load;
++    sector_save_func = reject_sector_write;
++    loads = 0;
++    unsigned int capacity = sector_cache_capacity;
++    sector_cache_capacity = 1;
++    CHECK(sector_lock(1, &sector));
++    CHECK(sector_unlock(1));
++    if (sector_lock(2, &sector)) sector_unlock(2);
++    CHECK_INT(loads, 1);
++    CHECK(!sector_flush(0));
++    CHECK_INT(sector_cache_size, 1);
++    sector_cache_capacity = capacity;
++    sector_fixture = false;
++    sector_exit();
++    end();
++}
++
+ TEST(clean_commit_preserves_slot_names_and_loadable_archives)
+ {
+     const char* names[] = { "Slot0001", "SlotAuto", "Slot0000" };
+@@ -554,6 +614,7 @@ void test_save_slot_suite(void)
+     printf("save slot: not run on Windows - the kill cases need fork and SIGKILL\n");
+ #endif
+     RUN(recovery_itself_survives_every_io_failure_and_interruption);
++    RUN(sector_failures_retain_the_dirty_copy_for_retry);
+     RUN(legacy_backups_and_corrupt_records_are_preserved_not_guessed_at);
+     RUN(a_blocked_recovery_is_still_reportable_after_the_list_is_refused);
+ }

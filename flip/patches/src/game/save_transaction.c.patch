@@ -1,0 +1,34 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/save_transaction.c b/src/game/save_transaction.c
+index afd1df1e7cc8ab7b4cf405094c721269bd29d88a..4006aa22533b0e853e438c53b91445859a8267b1 100644
+--- a/src/game/save_transaction.c
++++ b/src/game/save_transaction.c
+@@ -15,6 +15,7 @@
+ #include <stdio.h>
+ #include <string.h>
+ 
++#include "flip/place.h" // Flip:
+ #include "tig/debug.h"
+ #include "tig/file.h"
+ #include "tig/strcase.h"
+@@ -336,6 +337,9 @@ static bool save_barrier(const char* path, bool directory)
+ #endif
+ }
+ 
++// Flip: persist the change of label before attempting a one-use load.
++bool save_transaction_sync_directory(void) { return save_barrier("save", true); }
++
+ static bool cleanup(void)
+ {
+     char path[TIG_MAX_PATH];
+@@ -539,6 +543,7 @@ bool save_transaction_commit(const char* name, const char* description)
+     // A premature pending entry must never refer to partial backups. Once
+     // live files can change, even the oldest on-card view must have pending.
+     if (!ok || !save_barrier(RECORD_TMP, false)
++        || !flip_place_before_commit() // Flip: a newer slot can't race an older checkpoint.
+         || tig_file_rename(RECORD_TMP, PENDING) != 0
+         || !save_barrier(SAVE_TRANSACTION_DIR, true)) {
+         return false;

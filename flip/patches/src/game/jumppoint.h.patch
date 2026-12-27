@@ -1,0 +1,17 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/jumppoint.h b/src/game/jumppoint.h
+index cd275357a2c83c093745841751d4612508d27a37..360ea1fbdda83efd2c5e6f7e8ae07e58e528b099 100755
+--- a/src/game/jumppoint.h
++++ b/src/game/jumppoint.h
+@@ -33,4 +33,8 @@ bool jumppoint_remove(int64_t loc);
+ bool jumppoint_move(int64_t from, int64_t to);
+ bool jumppoint_is_empty(void);
+ 
++// Flip: all of this map's, for marking them on it.
++int jumppoint_count(void);
++const JumpPoint* jumppoint_at(int index);
++
+ #endif /* ARCANUM_GAME_JUMPPOINT_H_ */

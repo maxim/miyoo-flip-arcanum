@@ -1,0 +1,40 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/inven_ui.h b/src/ui/inven_ui.h
+index 613f04ec8cb86aa5ec6c0b02008a8bcf76845599..078fac3a1ce7606b1708b397f06a357e145064fc 100755
+--- a/src/ui/inven_ui.h
++++ b/src/ui/inven_ui.h
+@@ -41,4 +41,31 @@ void inven_ui_send_transfer_packet(int a1);
+ bool inven_ui_process_transfer_packet(Packet81* pkt);
+ int64_t inven_ui_pending_item_obj_get(void);
+ 
++// Flip: what our own pages use of this window (flip/inventory.c, flip/trade.c,
++// flip/loot.c).
++InvenUiMode inven_ui_mode_get(void);
++bool inven_ui_is_looting(void);
++bool inven_ui_is_stealing(void);
++
++// The other side: a follower, a shop, a container, or nobody.
++int64_t inven_ui_other_obj_get(void);
++bool inven_ui_other_is_follower(void);
++void inven_ui_other_switch(bool next);
++
++int inven_ui_loot_check(int64_t item_obj, int* weight);
++int inven_ui_item_refusal(int64_t item_obj, int place);
++bool inven_ui_item_hand_over(int64_t item_obj, int place);
++void inven_ui_item_drop(int64_t item_obj);
++bool inven_ui_item_gamble(int64_t item_obj);
++const char* inven_ui_item_quote(int64_t item_obj, int* cost);
++int inven_ui_item_price(int64_t item_obj);
++const char* inven_ui_npc_says(void);
++void inven_ui_item_serve(int64_t item_obj);
++void inven_ui_item_target(int64_t item_obj);
++void inven_ui_take_all(void);
++void inven_ui_changed(void);
++int inven_ui_pending_cost_get(void);
++int inven_ui_pending_most(void);
++bool inven_ui_pending_is_there(void);
++
+ #endif /* ARCANUM_UI_INVEN_UI_H_ */

@@ -1,0 +1,21 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/src/movie.c b/first_party/tig/src/movie.c
+index 7225a0f4e1433c20c79ac4dda1d669b4c778f5e0..aae3f3c60525197bd3fadbd9cd83f9a5b1c523c2 100755
+--- a/first_party/tig/src/movie.c
++++ b/first_party/tig/src/movie.c
+@@ -1,5 +1,7 @@
+ #include "tig/movie.h"
+ 
++// Flip: movie_ffmpeg.c plays the movies there.
++#ifndef BINK_FFMPEG
+ #include <bink_compat.h>
+ 
+ #include <SDL3_mixer/SDL_mixer.h>
+@@ -447,3 +449,4 @@ void unref_mixer(void)
+         MIX_DestroyMixer(mixer);
+     }
+ }
++#endif

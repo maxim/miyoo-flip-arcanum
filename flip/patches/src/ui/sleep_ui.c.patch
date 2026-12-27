@@ -1,0 +1,64 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/sleep_ui.c b/src/ui/sleep_ui.c
+index 83116bc7ec1bbf09958cfdde7a1d6897c5268fed..b933e8dda7d342a3067d20ea905a0447bdbc6970 100755
+--- a/src/ui/sleep_ui.c
++++ b/src/ui/sleep_ui.c
+@@ -746,3 +746,55 @@ void sleep_ui_notify_leader_sleeping(void)
+ 
+     object_list_destroy(&objects);
+ }
++
++// ----- Flip: see the header -----
++
++bool sleep_ui_is_asleep(void)
++{
++    return is_sleeping;
++}
++
++bool sleep_ui_is_waiting(void)
++{
++    return sleep_ui_wait_mode;
++}
++
++int sleep_ui_option_count(void)
++{
++    return sleep_ui_wait_mode ? SLEEP_UI_WAIT_OPTION_COUNT : SLEEP_UI_OPTION_COUNT;
++}
++
++const char* sleep_ui_option_name(int index)
++{
++    MesFileEntry mes_file_entry;
++
++    mes_file_entry.num = sleep_ui_wait_mode ? index + 12 : index;
++    return mes_search(sleep_ui_mes_file, &mes_file_entry) ? mes_file_entry.str : "";
++}
++
++// The same questions as in `sleep_ui_toggle`, without a bed.
++const char* sleep_ui_refusal(void)
++{
++    int64_t pc_obj = player_get_local_pc_obj();
++    int townmap = townmap_get(sector_id_from_loc(obj_field_int64_get(pc_obj, OBJ_F_LOCATION)));
++
++    if (townmap != TOWNMAP_NONE && !townmap_is_waitable(townmap)) {
++        return "Not in this place, except in a bed.";
++    }
++    if (combat_critter_is_combat_mode_active(pc_obj) && !combat_can_exit_combat_mode(pc_obj)) {
++        return "Not with enemies near.";
++    }
++
++    return NULL;
++}
++
++// As if the mouse had done it.
++void sleep_ui_option_choose(int index)
++{
++    TigMessage msg = { 0 };
++
++    msg.type = TIG_MESSAGE_BUTTON;
++    msg.data.button.button_handle = sleep_ui_buttons[index].button_handle;
++    msg.data.button.state = TIG_BUTTON_STATE_RELEASED;
++    sleep_ui_message_filter(&msg);
++}

@@ -1,0 +1,111 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:16 -0500
+Subject: [PATCH] Accept copies ending on a block boundary
+
+A voice line or save could be reported missing after a successful
+copy. A zero-byte tail read looked like a failure. Count down the
+bytes left instead, checking both short reads and writes. Test empty
+files and both sides of the 32 KiB boundary.
+
+Reported and investigated by Dergash:
+https://github.com/alexbatalov/arcanum-ce/issues/169
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/a304b92a
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+
+diff --git a/first_party/tig/src/file.c b/first_party/tig/src/file.c
+index b34dc825ad7eebbfd82cfdd5736f41173a8f02e4..b80b2f7f610c3a6c5604289779ad869b33fd16d9 100755
+--- a/first_party/tig/src/file.c
++++ b/first_party/tig/src/file.c
+@@ -2338,41 +2338,19 @@ bool tig_file_copy_native(const char* src, const char* dst)
+ bool tig_file_copy_internal(TigFile* dst, TigFile* src)
+ {
+     unsigned char buffer[1 << 15];
+-    unsigned int size;
++    int remaining = tig_file_filelength(src);
+ 
+-    // FIX (porting bug #336): the test is of the length (0x53126f `test
+-    // esi,esi`); CE tested the stream. No effect: an empty file fails at the
+-    // zero-size read below either way.
+-    size = tig_file_filelength(src);
+-    if (size == 0) {
+-        return false;
+-    }
+-
+-    // NOTE: Faithful: a file whose length is a multiple of 32 KiB is copied
+-    // in full and then reported as a failure, because the last read is of
+-    // zero bytes (0x5312c7-0x5312e7). CE's save-folder migration counts such
+-    // a file as not copied.
+-    while (size >= sizeof(buffer)) {
+-        if (tig_file_fread(buffer, sizeof(buffer), 1, src) != 1) {
++    // A zero-length tail read reported a good copy as failed.
++    while (remaining > 0) {
++        size_t chunk = (size_t)remaining < sizeof(buffer) ? (size_t)remaining : sizeof(buffer);
++        if (tig_file_fread(buffer, chunk, 1, src) != 1
++            || tig_file_fwrite(buffer, chunk, 1, dst) != 1) {
+             return false;
+         }
+-
+-        if (tig_file_fwrite(buffer, sizeof(buffer), 1, dst) != 1) {
+-            return false;
+-        }
+-
+-        size -= sizeof(buffer);
++        remaining -= (int)chunk;
+     }
+ 
+-    if (tig_file_fread(buffer, size, 1, src) != 1) {
+-        return false;
+-    }
+-
+-    if (tig_file_fwrite(buffer, size, 1, dst) != 1) {
+-        return false;
+-    }
+-
+-    return true;
++    return remaining == 0;
+ }
+ 
+ // 0x531320
+diff --git a/tests/test_file.c b/tests/test_file.c
+index 466a249ba8fd3fb70ac8b5e2dd1500e06ba21fb6..061458df25411273d08cab0f8fdd918f3ab1735d 100644
+--- a/tests/test_file.c
++++ b/tests/test_file.c
+@@ -1305,8 +1305,33 @@ TEST(rmdir_ex_removes_under_every_directory_repository)
+     tig_file_rmdir("./arcanum_test_rmdir_a");
+ }
+ 
++TEST(copy_accepts_empty_and_whole_block_files)
++{
++    static const int sizes[] = { 0, 32767, 32768, 32769, 163840 };
++    static unsigned char source[163840];
++    static unsigned char copy[sizeof(source) + 1];
++
++    for (size_t i = 0; i < sizeof(source); i++) {
++        source[i] = (unsigned char)(i ^ (i >> 9));
++    }
++    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
++        CHECK(write_bytes(BASE_PATH, source, sizes[i]));
++        CHECK(tig_file_copy(BASE_PATH, MOD_PATH));
++        FILE* stream = fopen(MOD_PATH, "rb");
++        CHECK(stream != NULL);
++        if (stream != NULL) {
++            CHECK_INT(fread(copy, 1, sizeof(copy), stream), sizes[i]);
++            CHECK_INT(memcmp(source, copy, sizes[i]), 0);
++            fclose(stream);
++        }
++        remove(BASE_PATH);
++        remove(MOD_PATH);
++    }
++}
++
+ void test_file_suite(void)
+ {
++    RUN(copy_accepts_empty_and_whole_block_files);
+     RUN(the_save_folder_redirect_rewrites_only_a_leading_save_component);
+     RUN(rmdir_answers_whether_the_directory_went);
+     RUN(rmdir_ex_removes_under_every_directory_repository);

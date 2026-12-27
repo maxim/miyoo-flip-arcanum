@@ -1,0 +1,436 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/inven_ui.c b/src/ui/inven_ui.c
+index 3c1ba23386d0cb67ca02e99815243b65a66e0cb2..cc75ea2f753c476d51f7ffbb37fa745ef21b0db4 100755
+--- a/src/ui/inven_ui.c
++++ b/src/ui/inven_ui.c
+@@ -2,7 +2,9 @@
+ 
+ #include <stdio.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/ai.h"
++#include "game/combat.h" // Flip:
+ #include "game/critter.h"
+ #include "game/dialog.h"
+ #include "game/gsound.h"
+@@ -545,6 +547,7 @@ bool inven_ui_open(int64_t pc_obj, int64_t target_obj, int mode)
+     }
+ 
+     inven_ui_prepare_target(pc_obj, target_obj, mode);
++    if (mode == INVEN_UI_MODE_LOOT && flip_loot_is_pointless(target_obj)) return false; // Flip: says that it's empty
+     return inven_ui_create(pc_obj, target_obj, mode);
+ }
+ 
+@@ -4815,3 +4818,409 @@ void inven_ui_target_scrollbar_refresh_rect(TigRect* rect)
+     blit_info.dst_rect = rect;
+     tig_window_blit_art(inven_ui_window_handle, &blit_info);
+ }
++
++// ----- Flip: what our own pages use of this window -----
++
++InvenUiMode inven_ui_mode_get(void)
++{
++    return inven_ui_mode;
++}
++
++// Whether the player could take this now, as an ITEM_CANNOT_..., and what it
++// would weigh. A theft takes only a part of a stack, so only that part has to
++// fit.
++int inven_ui_loot_check(int64_t item_obj, int* weight)
++{
++    int quantity_fld;
++    int quantity = 0;
++    int reason;
++    bool is_part = inven_ui_mode == INVEN_UI_MODE_STEAL
++        && item_stack_fields_get(item_obj, &quantity_fld) != -1;
++
++    if (is_part) {
++        quantity = obj_field_int32_get(item_obj, quantity_fld);
++        obj_field_int32_set(item_obj, quantity_fld, skill_steal_quantity(item_obj));
++    }
++
++    reason = item_check_insert(item_obj, inven_ui_pc_obj, NULL);
++    *weight = item_weight(item_obj, inven_ui_pc_obj);
++
++    if (is_part) {
++        obj_field_int32_set(item_obj, quantity_fld, quantity);
++    }
++
++    return reason;
++}
++
++bool inven_ui_is_looting(void)
++{
++    return inven_ui_created && inven_ui_mode == INVEN_UI_MODE_LOOT;
++}
++
++bool inven_ui_is_stealing(void)
++{
++    return inven_ui_created && inven_ui_mode == INVEN_UI_MODE_STEAL;
++}
++
++int64_t inven_ui_other_obj_get(void)
++{
++    return inven_ui_created ? inven_ui_target_inventory_obj : OBJ_HANDLE_NULL;
++}
++
++bool inven_ui_other_is_follower(void)
++{
++    return inven_ui_target_is_follower;
++}
++
++void inven_ui_other_switch(bool next)
++{
++    inven_ui_follower_switch(next);
++}
++
++// What the mouse does after it lets go of an item.
++static void inven_ui_settle(bool closes)
++{
++    if (!inven_ui_created) {
++        return;
++    }
++
++    redraw_inven(false);
++    item_inventory_slots_get(inven_ui_pc_obj, inven_ui_pc_inventory_slots);
++    if (inven_ui_target_inventory_obj != OBJ_HANDLE_NULL) {
++        item_inventory_slots_get(inven_ui_target_inventory_obj, inven_ui_target_inventory_slots);
++    }
++
++    if (inven_ui_drag_item_obj == OBJ_HANDLE_NULL) {
++        intgame_refresh_cursor();
++    }
++
++    if (closes || inven_ui_close_requested) {
++        inven_ui_destroy();
++    }
++}
++
++static bool inven_ui_pick_up(int64_t item_obj)
++{
++    if (!item_parent(item_obj, &inven_ui_drag_source_obj)) {
++        return false;
++    }
++
++    inven_ui_drag_item_obj = item_obj;
++    inven_ui_drag_source_location = item_inventory_location_get(item_obj);
++    inven_ui_drag_grab_offset = 0;
++    inven_ui_item_pickup_request(-1, -1);
++
++    return inven_ui_drag_item_obj != OBJ_HANDLE_NULL;
++}
++
++// As `item_check_insert`, but for so many of a stack.
++static int inven_ui_part_check(int64_t item_obj, int quantity, int64_t receiver_obj, int* inventory_location)
++{
++    int quantity_fld;
++    int all;
++    int reason;
++
++    if (item_stack_fields_get(item_obj, &quantity_fld) == -1) {
++        return item_check_insert(item_obj, receiver_obj, inventory_location);
++    }
++
++    all = obj_field_int32_get(item_obj, quantity_fld);
++    obj_field_int32_set(item_obj, quantity_fld, quantity);
++    reason = item_check_insert(item_obj, receiver_obj, inventory_location);
++    obj_field_int32_set(item_obj, quantity_fld, all);
++
++    return reason;
++}
++
++// Straight onto the body, if nothing is worn there. Then the pack needn't have
++// room. In a fight, only what's in the pack already can be drawn.
++static bool inven_ui_goes_on_body(int64_t receiver_obj, int place)
++{
++    return IS_WEAR_INV_LOC(place)
++        && obj_type_is_critter(obj_field_int32_get(receiver_obj, OBJ_F_TYPE))
++        && item_wield_get(receiver_obj, place) == OBJ_HANDLE_NULL
++        && !combat_turn_based_is_active();
++}
++
++// Why this can't go to the other side, as an ITEM_CANNOT_..., and where it would
++// go there. `place` is where it should be worn, or -1.
++static int inven_ui_hand_over_check(int64_t item_obj, int64_t receiver_obj, int place, int* inventory_location)
++{
++    int reason = item_check_remove(item_obj);
++    int weight;
++
++    *inventory_location = 0;
++    if (reason == ITEM_CANNOT_OK && IS_WEAR_INV_LOC(place)) {
++        reason = item_check_wield(item_obj, place, receiver_obj);
++    }
++    if (reason != ITEM_CANNOT_OK) {
++        return reason;
++    }
++
++    if (inven_ui_mode == INVEN_UI_MODE_STEAL && receiver_obj == inven_ui_pc_obj) {
++        return inven_ui_loot_check(item_obj, &weight);
++    }
++
++    // When it asks how many, one has to fit.
++    reason = inven_ui_mode == INVEN_UI_MODE_BARTER
++        ? inven_ui_part_check(item_obj, 1, receiver_obj, inventory_location)
++        : item_check_insert(item_obj, receiver_obj, inventory_location);
++
++    if (inven_ui_goes_on_body(receiver_obj, place) && (reason == ITEM_CANNOT_OK || reason == ITEM_CANNOT_NO_ROOM)) {
++        *inventory_location = place;
++        return ITEM_CANNOT_OK;
++    }
++
++    return reason;
++}
++
++static int64_t inven_ui_receiver_get(int64_t item_obj)
++{
++    int64_t owner_obj;
++
++    if (!inven_ui_created || !item_parent(item_obj, &owner_obj)) {
++        return OBJ_HANDLE_NULL;
++    }
++    if (owner_obj == inven_ui_pc_obj) {
++        return inven_ui_target_inventory_obj;
++    }
++
++    return owner_obj == inven_ui_target_inventory_obj ? inven_ui_pc_obj : OBJ_HANDLE_NULL;
++}
++
++// The same for a page that wants to say so beforehand.
++int inven_ui_item_refusal(int64_t item_obj, int place)
++{
++    int64_t receiver_obj = inven_ui_receiver_get(item_obj);
++    int inventory_location;
++
++    return receiver_obj != OBJ_HANDLE_NULL
++        ? inven_ui_hand_over_check(item_obj, receiver_obj, place, &inventory_location)
++        : ITEM_CANNOT_OK;
++}
++
++// Like a right click: to the other side, whichever that is. In a shop that's
++// buying and selling, and with a thief it's stealing and planting. `place` is
++// where it should be worn there, if that's free, or -1. Returns false if it
++// can't go there.
++bool inven_ui_item_hand_over(int64_t item_obj, int place)
++{
++    int64_t receiver_obj = inven_ui_receiver_get(item_obj);
++    int inventory_location;
++    int reason;
++    bool closes = false;
++
++    if (receiver_obj == OBJ_HANDLE_NULL) {
++        return false;
++    }
++
++    reason = inven_ui_hand_over_check(item_obj, receiver_obj, place, &inventory_location);
++    if (reason != ITEM_CANNOT_OK) {
++        // The engine only tells the player's own hero. The list of what's in a
++        // container has the reason next to the item already.
++        if (inven_ui_mode == INVEN_UI_MODE_BARTER) {
++            item_error_msg(inven_ui_pc_obj, reason);
++        }
++        return false;
++    }
++
++    if (!inven_ui_pick_up(item_obj)) {
++        return false;
++    }
++
++    inven_ui_item_cost = -1;
++    if (inven_ui_steal_item(&closes) || inven_ui_plant_item(&closes)) {
++        // The hero reaches out now, so the window is in the way.
++    } else if (inven_ui_mode == INVEN_UI_MODE_LOOT) {
++        // Taking doesn't ask how many of the coins or bullets, putting in does.
++        inven_ui_transfer_item(item_obj, receiver_obj, inventory_location, 0x1);
++        inven_ui_examined_obj = OBJ_HANDLE_NULL;
++    } else if (receiver_obj == inven_ui_pc_obj) {
++        inven_ui_transfer_to_pc(inventory_location);
++    } else {
++        inven_ui_transfer_to_target(inventory_location);
++    }
++
++    inven_ui_drag_item_obj = OBJ_HANDLE_NULL;
++    inven_ui_settle(closes);
++    return true;
++}
++
++// Like dropping it on the box for that.
++void inven_ui_item_drop(int64_t item_obj)
++{
++    if (inven_ui_pick_up(item_obj)) {
++        inven_ui_transfer_item(item_obj, OBJ_HANDLE_NULL, -1, 0x2);
++        inven_ui_drag_item_obj = OBJ_HANDLE_NULL;
++        inven_ui_settle(false);
++    }
++}
++
++bool inven_ui_item_gamble(int64_t item_obj)
++{
++    item_parent(item_obj, &inven_ui_drag_source_obj);
++    if (!inven_ui_gamble_check(item_obj, true)) {
++        inven_ui_gamble_check(item_obj, false);
++        return false;
++    }
++
++    inven_ui_gamble_item(item_obj);
++    inven_ui_settle(false);
++    return true;
++}
++
++// What the shopkeeper would say about this item, and what it costs, or 0 if
++// there's no deal. Asking can run a script of the game, so ask only once.
++const char* inven_ui_item_quote(int64_t item_obj, int* cost)
++{
++    int64_t owner_obj = OBJ_HANDLE_NULL;
++
++    inven_ui_npc_msg[0] = '\0';
++    inven_ui_item_cost = 0;
++
++    switch (inven_ui_mode) {
++    case INVEN_UI_MODE_BARTER:
++        item_parent(item_obj, &owner_obj);
++        inven_ui_barter_cost_update(item_obj, owner_obj);
++        break;
++    case INVEN_UI_MODE_NPC_IDENTIFY:
++        inven_ui_identify_cost_update(item_obj);
++        break;
++    case INVEN_UI_MODE_NPC_REPAIR:
++        inven_ui_repair_cost_update(item_obj);
++        break;
++    default:
++        break;
++    }
++
++    *cost = inven_ui_item_cost;
++    inven_ui_item_cost = -1;
++    return inven_ui_npc_msg;
++}
++
++// The same price without a word from them, for a whole list. Nothing is run or
++// drawn for it.
++int inven_ui_item_price(int64_t item_obj)
++{
++    int64_t owner_obj = OBJ_HANDLE_NULL;
++
++    if (inven_ui_mode != INVEN_UI_MODE_BARTER || inven_ui_target_is_follower) {
++        return 0;
++    }
++
++    item_parent(item_obj, &owner_obj);
++    return owner_obj == inven_ui_pc_obj
++        ? item_cost(item_obj, inven_ui_pc_obj, inven_ui_target_obj, 0)
++        : item_cost(item_obj, inven_ui_target_obj, inven_ui_pc_obj, 0);
++}
++
++const char* inven_ui_npc_says(void)
++{
++    return inven_ui_npc_msg;
++}
++
++// Like a click on the item while somebody identifies or repairs for money.
++void inven_ui_item_serve(int64_t item_obj)
++{
++    int cost;
++    bool is_served;
++
++    inven_ui_item_quote(item_obj, &cost);
++    if (cost <= 0) {
++        return;
++    }
++
++    if (item_gold_get(inven_ui_pc_obj) < cost) {
++        dialog_copy_npc_not_enough_money_msg(inven_ui_target_obj, inven_ui_pc_obj, inven_ui_npc_msg);
++        return;
++    }
++
++    if (inven_ui_mode == INVEN_UI_MODE_NPC_IDENTIFY) {
++        is_served = item_perform_identify_service(item_obj, inven_ui_target_obj, inven_ui_pc_obj, cost);
++    } else {
++        is_served = skill_perform_repair_service(item_obj, inven_ui_target_obj, inven_ui_pc_obj, cost);
++    }
++
++    // The hero has enough, so it's their purse or their pack that's full.
++    SDL_strlcpy(inven_ui_npc_msg, is_served ? "" : "I can't carry any more gold.", sizeof(inven_ui_npc_msg));
++    inven_ui_settle(false);
++}
++
++// While a skill, a spell or an item waits for what it should work on.
++void inven_ui_item_target(int64_t item_obj)
++{
++    TargetDescriptor td;
++
++    target_descriptor_set_obj(&td, item_obj);
++    switch (intgame_mode_get()) {
++    case INTGAME_MODE_SKILL:
++        skill_ui_apply(&td);
++        skill_ui_cancel();
++        break;
++    case INTGAME_MODE_SPELL:
++        spell_ui_apply(&td);
++        break;
++    case INTGAME_MODE_ITEM:
++        item_ui_apply(&td);
++        break;
++    default:
++        break;
++    }
++
++    inven_ui_settle(false);
++}
++
++void inven_ui_take_all(void)
++{
++    if (inven_ui_is_looting()) {
++        inven_ui_transfer_all_items(inven_ui_target_inventory_obj, inven_ui_pc_obj);
++        inven_ui_settle(false);
++    }
++}
++
++// While the engine asks how many: what each one costs, or -1.
++int inven_ui_pending_cost_get(void)
++{
++    return inven_ui_pending_cost;
++}
++
++bool inven_ui_pending_is_there(void)
++{
++    return inven_ui_pending_quantity() > 0;
++}
++
++// How many can change hands: as many as there are, as can be paid for, and as
++// can be carried.
++int inven_ui_pending_most(void)
++{
++    int64_t payer_obj = inven_ui_pending_source_obj == inven_ui_pc_obj ? inven_ui_target_obj : inven_ui_pc_obj;
++    int most = inven_ui_pending_quantity();
++    int least = 0;
++
++    if (most > 0 && inven_ui_pending_cost > 0) {
++        most = SDL_min(most, item_gold_get(payer_obj) / inven_ui_pending_cost);
++    }
++    if (inven_ui_pending_target_obj == OBJ_HANDLE_NULL || most == 0
++        || inven_ui_part_check(inven_ui_pending_item_obj, most, inven_ui_pending_target_obj, NULL) == ITEM_CANNOT_OK) {
++        return most;
++    }
++
++    // Halfway between what can be carried and what can't, until they meet.
++    while (most - least > 1) {
++        int middle = least + (most - least) / 2;
++
++        if (inven_ui_part_check(inven_ui_pending_item_obj, middle, inven_ui_pending_target_obj, NULL) == ITEM_CANNOT_OK) {
++            least = middle;
++        } else {
++            most = middle;
++        }
++    }
++
++    return least;
++}
++
++// Something was changed directly, such as what's worn.
++void inven_ui_changed(void)
++{
++    inven_ui_settle(false);
++}

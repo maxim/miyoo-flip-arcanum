@@ -1,0 +1,185 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:17 -0500
+Subject: [PATCH] Keep long names inside their dialogue option
+
+Replacing a placeholder with a longer name could overwrite the next
+reply. Limit each append to the space left in the classic option
+buffer. This uses the bounded name lookup without the separate UTF-8
+interface.
+
+Adapted under the Sustainable Use License 1.0:
+ginkokun
+https://github.com/adraenor/arcanum-modern/commit/959015a4
+
+Co-authored-by: ginkokun <290965345+ginkokun@users.noreply.github.com>
+
+diff --git a/src/game/dialog.c b/src/game/dialog.c
+index 594c87ecd748b77163be119a280d2f4bcbd453b3..c0ebce8ac93b755745ef19e60c64f655f7937d51 100755
+--- a/src/game/dialog.c
++++ b/src/game/dialog.c
+@@ -2569,13 +2569,15 @@ void dialog_substitute_names(char* dst, char* src, DialogState* a3)
+     char* start;
+     char* end;
+ 
++    // Expanding @pcname@ can exceed a full dialogue slot.
++    const size_t capacity = sizeof(a3->reply);
+     remainder = src;
+     *dst = '\0';
+ 
+     start = strchr(remainder, '@');
+     while (start != NULL) {
+         *start = '\0';
+-        strcat(dst, remainder);
++        SDL_strlcat(dst, remainder, capacity);
+         end = strchr(start + 1, '@');
+         // FIX: a line with an odd number of `@` has no closing one; the rest
+         // of the line is kept as written instead of dereferencing NULL
+@@ -2586,14 +2588,15 @@ void dialog_substitute_names(char* dst, char* src, DialogState* a3)
+             break;
+         }
+         *end = '\0';
++        size_t used = strlen(dst);
+         if (tig_strcasecmp(start + 1, "pcname") == 0) {
+-            object_examine(a3->pc_obj, OBJ_HANDLE_NULL, dst + strlen(dst));
++            object_examine_bounded(a3->pc_obj, OBJ_HANDLE_NULL, dst + used, capacity - used);
+         } else if (tig_strcasecmp(start + 1, "npcname") == 0) {
+             // FIX (porting bug #69): the NPC describes itself. The original
+             // pushes the NPC handle for both arguments (0x416BB8-0x416BBC);
+             // CE described the PC, so every `@npcname@` printed the player's
+             // own name (125 shipped uses, gd_npc_*.mes among them).
+-            object_examine(a3->npc_obj, a3->npc_obj, dst + strlen(dst));
++            object_examine_bounded(a3->npc_obj, a3->npc_obj, dst + used, capacity - used);
+         }
+ 
+         *start = '@';
+@@ -2602,7 +2605,7 @@ void dialog_substitute_names(char* dst, char* src, DialogState* a3)
+         start = strchr(remainder, '@');
+     }
+ 
+-    strcat(dst, remainder);
++    SDL_strlcat(dst, remainder, capacity);
+ }
+ 
+ /**
+diff --git a/src/game/object.c b/src/game/object.c
+index 1d730c65d0484cee348e9134b0e681a282865869..cec2dfc788e120f7083ee17f8377ca9322c5608a 100755
+--- a/src/game/object.c
++++ b/src/game/object.c
+@@ -4131,10 +4131,19 @@ int object_rot(int64_t a, int64_t b)
+ 
+ // 0x441B60
+ void object_examine(int64_t obj, int64_t pc_obj, char* buffer)
++{
++    object_examine_bounded(obj, pc_obj, buffer, SIZE_MAX);
++}
++
++// A name inserted mid-sentence may not fit.
++void object_examine_bounded(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity)
+ {
+     int type;
+     const char* name;
+ 
++    if (capacity == 0) {
++        return;
++    }
+     buffer[0] = '\0';
+ 
+     type = obj_field_int32_get(obj, OBJ_F_TYPE);
+@@ -4144,7 +4153,7 @@ void object_examine(int64_t obj, int64_t pc_obj, char* buffer)
+     if (type == OBJ_TYPE_KEY) {
+         name = key_description_get(obj_field_int32_get(obj, OBJ_F_KEY_KEY_ID));
+         if (name != NULL) {
+-            strcpy(buffer, name);
++            SDL_strlcpy(buffer, name, capacity);
+         }
+         return;
+     }
+@@ -4156,7 +4165,7 @@ void object_examine(int64_t obj, int64_t pc_obj, char* buffer)
+         && !item_is_identified(obj)) {
+         name = description_get(obj_field_int32_get(obj, OBJ_F_ITEM_DESCRIPTION_UNKNOWN));
+         if (name != NULL) {
+-            strcpy(buffer, name);
++            SDL_strlcpy(buffer, name, capacity);
+         }
+         return;
+     }
+@@ -4167,7 +4176,7 @@ void object_examine(int64_t obj, int64_t pc_obj, char* buffer)
+ 
+         obj_field_string_get(obj, OBJ_F_PC_PLAYER_NAME, &player_name);
+         if (player_name != NULL) {
+-            strcpy(buffer, player_name);
++            SDL_strlcpy(buffer, player_name, capacity);
+             FREE(player_name);
+         }
+ 
+@@ -4179,14 +4188,14 @@ void object_examine(int64_t obj, int64_t pc_obj, char* buffer)
+     if (type == OBJ_TYPE_NPC) {
+         name = description_get(critter_description_get(obj, pc_obj));
+         if (name != NULL) {
+-            strcpy(buffer, name);
++            SDL_strlcpy(buffer, name, capacity);
+         }
+         return;
+     }
+ 
+     name = description_get(obj_field_int32_get(obj, OBJ_F_DESCRIPTION));
+     if (name != NULL) {
+-        strcpy(buffer, name);
++        SDL_strlcpy(buffer, name, capacity);
+     }
+ }
+ 
+diff --git a/src/game/object.h b/src/game/object.h
+index 57f60bf3a255f1bcb18e12d41c30813d1debc506..295b49c7fcf98469c031252cd93bef982c10a61e 100755
+--- a/src/game/object.h
++++ b/src/game/object.h
+@@ -185,6 +185,7 @@ bool object_script_execute(int64_t triggerer_obj, int64_t attachee_obj, int64_t
+ int64_t object_dist(int64_t a, int64_t b);
+ int object_rot(int64_t a, int64_t b);
+ void object_examine(int64_t obj, int64_t pc_obj, char* buffer);
++void object_examine_bounded(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity);
+ void object_set_gender_and_race(int64_t obj, int body_type, int gender, int race);
+ bool object_is_lockable(int64_t obj);
+ bool object_locked_get(int64_t obj);
+diff --git a/tests/test_dialog_options.c b/tests/test_dialog_options.c
+index e4e407ceb8a77b30263bd57e3cba1174f7f78878..34996623b8dcdf69b0a18c405abd786b6eff2b92 100644
+--- a/tests/test_dialog_options.c
++++ b/tests/test_dialog_options.c
+@@ -453,8 +453,36 @@ TEST(the_first_of_twelve_dialogue_files_is_still_parsed)
+     }
+ }
+ 
++TEST(expanded_player_name_stays_in_its_option)
++{
++    DialogState state = { 0 };
++    char line[1100];
++    int dlg = -1;
++
++    // The field fits on disk, but the name takes more space than @pcname@.
++    snprintf(line, sizeof(line), "{101}{%0991d@pcname@}{}{1}{}{0}{}\r\n", 1);
++    dlg_write(line);
++    CHECK(dialog_load(dlg_path, &dlg));
++    if (dlg == -1) {
++        return;
++    }
++
++    state.dlg = dlg;
++    state.pc_obj = obj_harness_create_proto(OBJ_TYPE_PC);
++    obj_field_string_set(state.pc_obj, OBJ_F_PC_PLAYER_NAME, "Christopher");
++    strcpy(state.options[1], "Next line");
++    CHECK(dialog_build_pc_option(101, 0, &state));
++    CHECK_INT(state.options[0][999], '\0');
++    CHECK_STR(state.options[1], "Next line");
++
++    obj_harness_destroy(state.pc_obj);
++    dialog_unload(dlg);
++    dlg_remove();
++}
++
+ void test_dialog_options_suite(void)
+ {
++    RUN(expanded_player_name_stays_in_its_option);
+     RUN(the_first_of_twelve_dialogue_files_is_still_parsed);
+     RUN(adjacent_options_are_collected_in_order);
+     RUN(the_next_npc_line_ends_the_block);

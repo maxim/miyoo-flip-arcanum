@@ -1,0 +1,19 @@
+# In the order they go on. "after=" names a fix that has to go on first.
+Bound-sector-locks-in-rectangle-searches.patch
+Let-turns-end-while-a-door-waits-to-close.patch
+Walk-into-range-before-using-a-salve.patch
+Avoid-inserting-a-dragged-item-twice.patch
+Refund-a-basic-skill-point-only-once.patch
+Preserve-settings-when-writing-fails.patch
+Return-to-the-load-list-after-a-damaged-save.patch
+Recover-whole-saves-after-interrupted-writes.patch
+Choose-an-unused-number-for-a-new-save.patch after=Recover-whole-saves-after-interrupted-writes.patch
+Retire-all-labels-when-deleting-a-save.patch after=Recover-whole-saves-after-interrupted-writes.patch
+Keep-Last-Save-in-order-on-coarse-clocks.patch after=Recover-whole-saves-after-interrupted-writes.patch
+Count-worn-weight-only-once-when-unequipping.patch
+Collect-payment-before-repairing-or-identifying.patch
+Keep-ingredients-if-crafting-fails.patch
+Recheck-a-stack-after-the-quantity-prompt.patch
+Return-an-unpaid-item-to-its-old-slot.patch
+Keep-the-pending-stack-until-confirmation.patch
+Find-existing-stacks-in-chests.patch

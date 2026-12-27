@@ -1,0 +1,34 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/trap.c b/src/game/trap.c
+index f515f0016f0dca9685f182d504203ac10c7947ca..64f169cc75f37fc8c5c204dfa9e5e0a020ed0e7d 100755
+--- a/src/game/trap.c
++++ b/src/game/trap.c
+@@ -1,5 +1,7 @@
+ #include "game/trap.h"
+ 
++#include "flip/flip.h" // Flip:
++
+ #include <stdio.h>
+ 
+ #include "game/ai.h"
+@@ -392,6 +394,8 @@ bool trap_party_mover(int64_t obj)
+ 
+ bool trap_known_at(int64_t obj, int64_t loc)
+ {
++    if (flip_crosses_trap(obj, loc)) return false; // Flip: the player steered across it.
++
+     ObjectList traps;
+     object_list_location(loc, OBJ_TM_TRAP, &traps);
+     bool found = false;
+@@ -764,7 +768,7 @@ void trap_handle_disarm(int64_t pc_obj, int64_t trap_obj, bool* is_success_ptr,
+             prototype_handle = proto_get_by_description(disarm_item_name);
+             loc = obj_field_int64_get(pc_obj, OBJ_F_LOCATION);
+             if (object_create(prototype_handle, loc, &disarm_item_obj)) {
+-                item_transfer(disarm_item_obj, pc_obj);
++                item_hand_over(disarm_item_obj, pc_obj); // Flip: notify the party on failure.
+             }
+         }
+         trap_remove_internal(trap_obj);

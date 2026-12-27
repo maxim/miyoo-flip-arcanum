@@ -1,0 +1,23 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/quest.c b/src/game/quest.c
+index d6391c1a686e92e80de6028f234d30dac804310f..db9507c601357ac40400077f8fdd35a057960535 100755
+--- a/src/game/quest.c
++++ b/src/game/quest.c
+@@ -1,5 +1,6 @@
+ #include "game/quest.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/critter.h"
+ #include "game/mes.h"
+ #include "game/object.h"
+@@ -473,6 +474,7 @@ int quest_state_set_internal(int64_t pc_obj, int num, int state, int64_t npc_obj
+             ui_toggle_primary_button(UI_PRIMARY_BUTTON_LOGBOOK, true);
+         }
+     }
++    flip_news_quest(pc_obj, num, old_state, state); // Flip:
+ 
+     return state;
+ }

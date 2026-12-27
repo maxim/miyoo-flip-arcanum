@@ -1,0 +1,87 @@
+#!/bin/bash
+# spruceOS 4.7, Miyoo Flip. No key mapper or background input helpers.
+controlfolder="${XDG_DATA_HOME:-/mnt/SDCARD/Persistent/portmaster}/PortMaster"
+source "$controlfolder/control.txt" || exit 1
+[ ! -f "$controlfolder/mod_${CFW_NAME}.txt" ] || source "$controlfolder/mod_${CFW_NAME}.txt"
+get_controls
+
+set -e
+port="/$directory/ports/arcflip"
+ce="$port/ce"
+game="$port/gamedata"
+module="$game/modules/Arcanum"
+scratch=$(mktemp -d /tmp/arcflip.XXXXXX)
+trap 'rm -rf "$scratch"' EXIT
+cd "$scratch"
+
+# No symlinks on FAT. Build the search path on tmpfs instead, so even
+# the old game's generated objects, map caches and settings stay separate.
+mkdir -p data modules/Arcanum
+ln -s "$game"/*.dat "$ce/ArcanumXRaces.dat" "$game/HighRes" .
+# Thousands of short reads, all from the same 1.5 MB.
+cp "$ce/ArcanumZFlip.dat" .
+ln -s "$game/data/sound" data/
+ln -s "$game/modules"/*.dat "$game/modules"/*.PATCH* modules/
+ln -s "$module/movies" modules/Arcanum/
+set -o pipefail
+gzip -dc "$ce/mods.tar.gz" | tar -xf -
+
+# Do CE's one-time import here. Verify every copy before publishing the
+# folder, and never give the new game a path to the original saves.
+if [ ! -d "$module/SaveCE" ]; then
+    stage=$(mktemp -d "$module/import.XXXXXX")
+    shopt -s nocaseglob
+    # A .bak doesn't say which generation won. Leave the whole slot
+    # for inspection; importing the backup would block every other save.
+    declare -A skipped=()
+    for file in "$module/Save"/Slot*.bak; do
+        [ -f "$file" ] || continue
+        name=${file##*/}
+        slot=${name:0:8}
+        skipped[${slot,,}]=1
+        echo "Skipping $slot: original and backup left in $module/Save/ ($name)" | tee -a import.log >&2
+    done
+    for file in "$module/Save"/Slot*.*; do
+        [ -f "$file" ] || continue
+        name=${file##*/}
+        slot=${name:0:8}
+        [ -z "${skipped[${slot,,}]:-}" ] || continue
+        cp -p "$file" "$stage/" # a slot can have two names, and the newer one counts
+        cmp "$file" "$stage/${file##*/}"
+    done
+    sync # a power cut must not leave a finished folder with unfinished files
+    mv "$stage" "$module/SaveCE"
+fi
+ln -s "$module/SaveCE" modules/Arcanum/
+
+# Options persist, but the build's switches (including SaveCE) always win.
+options="$module/SaveCE/options.cfg"
+[ ! -f "$options" ] || cp "$options" arcanum-ce.cfg
+cat "$ce/defaults.cfg" >> arcanum-ce.cfg
+cp arcanum-ce.cfg start.cfg
+
+# The SDL3 shim opens SDL2 by SONAME. Keep spruce's /usr/lib before muOS:
+# only the Flip's SDL2 can open this screen.
+export LD_LIBRARY_PATH="$ce/lib:$port/libs.aarch64:$LD_LIBRARY_PATH"
+export SDL_VIDEODRIVER=sdl2 SDL3SHIM_SDL2_VIDEODRIVER=KMSDRM
+export SDL_AUDIODRIVER=sdl2 SDL3SHIM_SDL2_AUDIODRIVER=alsa
+# The engine reads the raw joystick. Keep spruce's mapping; don't scan
+# PortMaster's entire controller database twice.
+unset SDL_GAMECONTROLLERCONFIG_FILE
+export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig" SDL_JOYSTICK_HIDAPI=0
+export ARC_FLIP_PAD=1
+# It writes them here itself, because usually the Flip is just switched off.
+export ARC_FLIP_OPTIONS="$options"
+ulimit -c 0
+
+# Drain even a noisy crash. Keep only the final 64 KiB, written once on exit.
+set +e
+"$ce/arcanum" 2>&1 | tail -c 65536 > last.log
+status=${PIPESTATUS[0]}
+[ ! -f import.log ] || cat import.log >> last.log
+echo "Arcanum exit: $status" >> last.log
+tail -c 65536 last.log > "$ce/log.txt"
+if [ "$status" = 0 ] && ! cmp -s start.cfg arcanum-ce.cfg; then
+    cp arcanum-ce.cfg "$options.new" && mv "$options.new" "$options"
+fi
+exit "$status"

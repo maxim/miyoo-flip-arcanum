@@ -1,0 +1,61 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/gamelib.c b/src/game/gamelib.c
+index 17b6d8fb691e4c935fda6e168c3d8267ed01d97d..0299d200e15fd73162b44771c7d70ef85e903bf9 100644
+--- a/src/game/gamelib.c
++++ b/src/game/gamelib.c
+@@ -2,6 +2,7 @@
+ 
+ #include <stdio.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/anim_private.h"
+@@ -1057,7 +1058,9 @@ bool gamelib_draw(void)
+         return false;
+     }
+ 
++    flip_before_draw(); // Flip:
+     if (!gamelib_dirty) {
++        flip_after_draw(); // Flip:
+         return false;
+     }
+ 
+@@ -1098,6 +1101,7 @@ bool gamelib_draw(void)
+     }
+ 
+     in_draw = false;
++    flip_after_draw(); // Flip:
+ 
+     return ret;
+ }
+@@ -1306,6 +1310,7 @@ bool gamelib_save(const char* name, const char* description)
+ 
+     duration = tig_timer_elapsed(start_time);
+     tig_debug_printf("gamelib_save(): Save Complete.  Total time: %d ms.\n", duration);
++    flip_since_saved(name); // Flip:
+ 
+     return true;
+ }
+@@ -1456,6 +1461,7 @@ bool gamelib_load(const char* name)
+ 
+     duration = tig_timer_elapsed(start_time);
+     tig_debug_printf("gamelib_load: Load Complete.  Total time: %d ms.\n", duration);
++    flip_since_loaded(name); // Flip:
+ 
+     return true;
+ }
+@@ -2063,8 +2069,10 @@ void gamelib_draw_game(GameDrawInfo* draw_info)
+         light_draw(draw_info);
+         tile_draw(draw_info);
+         object_hover_overlay_draw(draw_info);
++        object_mark_draw(draw_info); // Flip:
+         object_draw(draw_info);
+         roof_draw(draw_info);
++        object_shining_draw_all(draw_info); // Flip:
+         tb_draw(draw_info);
+         tf_draw(draw_info);
+         tc_draw(draw_info);

@@ -1,0 +1,26 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/include/tig/window.h b/first_party/tig/include/tig/window.h
+index d972672ce3f65b6cdfc46013bbab48f62ffc9e4d..0f976e8a26fab440d8ac0ac44ad32738df6be077 100755
+--- a/first_party/tig/include/tig/window.h
++++ b/first_party/tig/include/tig/window.h
+@@ -87,6 +87,17 @@ typedef struct TigWindowModalDialogInfo {
+     /* 0018 */ TigWindowDialogRedraw redraw;
+ } TigWindowModalDialogInfo;
+ 
++// Flip: leaves out windows for which `func` returns true. They go on as before,
++// but can't be seen or clicked. NULL shows them all.
++typedef bool (*TigWindowLeftOutFunc)(tig_window_handle_t window_handle);
++void tig_window_set_left_out_func(TigWindowLeftOutFunc func);
++bool tig_window_is_left_out(tig_window_handle_t window_handle);
++
++// Flip: the box with a question or a message that's up now, if there is one, and
++// the player's answer to it.
++bool tig_window_modal_dialog_get(TigWindowModalDialogInfo* modal_info, tig_window_handle_t* window_handle);
++void tig_window_modal_dialog_answer(TigWindowModalDialogChoice choice);
++
+ int tig_window_init(TigInitInfo* init_info);
+ void tig_window_exit(void);
+ int tig_window_create(TigWindowData* window_data, tig_window_handle_t* window_handle_ptr);

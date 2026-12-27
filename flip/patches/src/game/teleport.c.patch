@@ -1,0 +1,38 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-26
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/teleport.c b/src/game/teleport.c
+index cd4791d939044739052ed1220223c5222cb06b21..012d729759aa9bfd9f1bbe6bb59923913b5fd6af 100644
+--- a/src/game/teleport.c
++++ b/src/game/teleport.c
+@@ -1,5 +1,7 @@
+ #include "game/teleport.h"
+ 
++#include "flip/flip.h" // Flip:
++
+ #include <stdio.h>
+ 
+ #include "game/ai.h"
+@@ -143,6 +145,9 @@ bool teleport_do(TeleportData* teleport_data)
+     return true;
+ }
+ 
++// Flip: processing alone misses the frame before the next teleport_ping.
++bool teleport_is_pending(void) { return teleport_pending; }
++
+ // 0x4D3410
+ bool teleport_is_teleporting(void)
+ {
+@@ -178,6 +183,11 @@ bool teleport_process(TeleportData* teleport_data)
+         gsound_play_sfx_on_obj(teleport_data->sound_id, 1, teleport_data->obj);
+     }
+ 
++    // Flip: the fast play-tests don't sit through the opening.
++    if ((teleport_data->flags & (TELEPORT_MOVIE1 | TELEPORT_MOVIE2)) != 0 && flip_probe_skip_intro()) {
++        teleport_data->flags &= ~(TELEPORT_MOVIE1 | TELEPORT_MOVIE2);
++    }
++
+     if ((teleport_data->flags & TELEPORT_MOVIE1) != 0) {
+         gmovie_play(teleport_data->movie1, teleport_data->movie_flags1, 0);
+     }

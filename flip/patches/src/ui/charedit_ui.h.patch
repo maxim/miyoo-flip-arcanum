@@ -1,0 +1,40 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/charedit_ui.h b/src/ui/charedit_ui.h
+index 609c0f49cde4e59f442af7ec2901c4214d066871..9538be19465dfbf1cbc9cad3c2ff202e72ba15ea 100755
+--- a/src/ui/charedit_ui.h
++++ b/src/ui/charedit_ui.h
+@@ -26,4 +26,31 @@ void charedit_error_not_enough_stat(int stat);
+ void charedit_error_skill_is_zero(void);
+ void charedit_error_skill_at_min(void);
+ 
++// Flip: what our own page uses of this window (flip/character.c). The things
++// that take points work on whoever the window shows.
++int64_t charedit_obj_get(void);
++bool charedit_can_change(void);
++bool charedit_is_creating(void);
++
++// The first two are health and fatigue, the others the eight abilities in the
++// order of the window's columns.
++#define CHAREDIT_ROW_COUNT 10
++void charedit_row_change(int row, bool more);
++bool charedit_row_can_take_back(int row);
++int charedit_row_stat(int row);
++
++// Basic skills first, then the technological ones.
++void charedit_skill_change(int skill, bool more);
++bool charedit_skill_can_take_back(int skill);
++void charedit_tech_change(int tech, bool more);
++bool charedit_tech_can_take_back(int tech);
++void charedit_college_change(int college, bool more);
++bool charedit_college_can_take_back(int college);
++
++int charedit_scheme_count(void);
++int charedit_scheme_get(int index, const char** name);
++
++// The window's explanations: a title, a line break and a text.
++const char* charedit_hint_text(int hint);
++
+ #endif /* ARCANUM_UI_CHAREDIT_UI_H_ */

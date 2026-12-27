@@ -1,0 +1,38 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/item_ui.c b/src/ui/item_ui.c
+index 0099a59927824518631635a1d607c54058317ccf..75ee93e2ecad590a1f95952bcecf2358473ab043 100755
+--- a/src/ui/item_ui.c
++++ b/src/ui/item_ui.c
+@@ -1,5 +1,6 @@
+ #include "ui/item_ui.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/anim.h"
+ #include "game/combat.h"
+ #include "game/critter.h"
+@@ -98,7 +99,8 @@ void item_ui_activate(int64_t owner_obj, int64_t item_obj)
+ 
+     item_ui_target_flags_get(item_obj, &tgt_ptr);
+ 
+-    if ((*tgt_ptr & TGT_OBJ_INVEN) == 0) {
++    // Flip: our own list opens for things in the pack (flip/choosing.c).
++    if ((*tgt_ptr & TGT_OBJ_INVEN) == 0 || flip_enabled()) {
+         inven_ui_destroy();
+ 
+         if (!intgame_mode_set(INTGAME_MODE_MAIN)) {
+@@ -143,6 +145,12 @@ void item_ui_activate(int64_t owner_obj, int64_t item_obj)
+     }
+ }
+ 
++// Flip: as `spell_ui_selected_spell` has it.
++int64_t item_ui_selected_item(void)
++{
++    return item_ui_item_obj;
++}
++
+ // 0x571C80
+ void item_ui_deactivate(void)
+ {

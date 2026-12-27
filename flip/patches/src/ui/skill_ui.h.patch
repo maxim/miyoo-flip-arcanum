@@ -1,0 +1,20 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/skill_ui.h b/src/ui/skill_ui.h
+index 73b75ee143827d36b201ee9408f977cfb6d4a525..2c14452e14a8c581dc5050e2665f7ba00d3380b1 100755
+--- a/src/ui/skill_ui.h
++++ b/src/ui/skill_ui.h
+@@ -12,6 +12,11 @@ int skill_ui_icon_art_num(int index);
+ int skill_ui_current_type_get(void);
+ void skill_ui_begin(int64_t obj, int type);
+ void skill_ui_preprocess(int64_t obj, int type);
++
++// Flip: what `skill_ui_preprocess` will say to prowling, and what the engine
++// takes for a skill.
++bool skill_ui_prowl_is_refused(int64_t obj);
++int skill_ui_cost(int64_t obj, int type);
+ void skill_ui_cancel(void);
+ void skill_ui_apply(TargetDescriptor* td);
+ void skill_ui_activate(TargetDescriptor* td, int64_t obj, int a3);

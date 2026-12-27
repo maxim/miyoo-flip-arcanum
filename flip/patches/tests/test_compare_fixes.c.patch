@@ -1,0 +1,20 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/tests/test_compare_fixes.c b/tests/test_compare_fixes.c
+index 4ae124f1141fa6f8582c6284df26e80f62bbc489..d18f1c01cc7228b7b84db678a36b7f0f2bc10fea 100644
+--- a/tests/test_compare_fixes.c
++++ b/tests/test_compare_fixes.c
+@@ -797,6 +797,11 @@ static int poison_events;
+ bool __real_timeevent_add_delay(TimeEvent* event, DateTime* delay);
+ bool __wrap_timeevent_add_delay(TimeEvent* event, DateTime* delay)
+ {
++    extern int64_t test_wait_actor;
++    if (test_wait_actor && event->type == TIMEEVENT_TYPE_NPC_WAIT_HERE) {
++        test_wait_actor = event->params[0].object_value;
++        return true;
++    }
+     if (testing_poison && event->type == TIMEEVENT_TYPE_POISON) {
+         poison_events++;
+         return true;

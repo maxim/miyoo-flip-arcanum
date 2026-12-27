@@ -1,0 +1,101 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/script.c b/src/game/script.c
+index 1746e4d427b642c6c1c8f3d657d638324df7d992..1f413d1f7caec33e28012dfafdcb9296105f7a2f 100755
+--- a/src/game/script.c
++++ b/src/game/script.c
+@@ -2,6 +2,7 @@
+ 
+ #include "game/script.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/animfx.h"
+@@ -2542,7 +2543,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
+             // critter became an item - the hopbot and spider-bot `_talk`
+             // scripts - and handle 0 resolves to object pool slot 0.
+             if (obj_type_is_item(obj_type) && parent_obj != OBJ_HANDLE_NULL) {
+-                item_transfer(new_obj, parent_obj);
++                item_hand_over(new_obj, parent_obj); // Flip: as in `SAT_CREATE_ITEM`.
+             }
+         }
+ 
+@@ -2822,7 +2823,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
+         int64_t new_obj;
+         mp_object_create(proto, loc, &new_obj);
+         if (obj_type_is_item(obj_field_int32_get(new_obj, OBJ_F_TYPE))) {
+-            item_transfer(new_obj, parent_obj);
++            item_hand_over(new_obj, parent_obj); // Flip: notify the party on failure.
+         }
+         return NEXT;
+     }
+@@ -3344,6 +3345,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
+         if (obj_field_int32_get(obj, OBJ_F_TYPE) == OBJ_TYPE_PC) {
+             int fate_points = stat_base_get(obj, STAT_FATE_POINTS);
+             stat_base_set(obj, STAT_FATE_POINTS, fate_points + 1);
++            flip_news_fate_point(obj); // Flip:
+         }
+         return NEXT;
+     }
+@@ -4425,3 +4427,58 @@ void script_play_explosion_fx(int64_t obj)
+ {
+     script_fx_play(obj, 55);
+ }
++
++// Flip: a name that's written out in the script, or 0.
++static int item_name_in(int type, int value)
++{
++    return type == SVT_NUMBER ? value : 0;
++}
++
++static void visit_items_of_action(const ScriptAction* action, ScriptItemFunc* visit)
++{
++    switch (action->type) {
++    case SAT_TRANSFER_ITEM:
++        visit(item_name_in(action->op_type[0], action->op_value[0]), SCRIPT_ITEM_MOVES);
++        break;
++    case SAT_DESTROY_ITEM_NAMED:
++        visit(item_name_in(action->op_type[0], action->op_value[0]), SCRIPT_ITEM_DESTROYED);
++        break;
++    default:
++        break;
++    }
++}
++
++// Flip: check possession, wielding, transfers and destruction by item name.
++// A zero stands for a name the script computes at run time.
++void script_visit_items(const char* path, ScriptItemFunc* visit)
++{
++    TigFile* stream = tig_file_fopen(path, "rb");
++    ScriptHeader hdr;
++    ScriptFile file = { 0 };
++    int index;
++
++    if (stream == NULL) {
++        return;
++    }
++
++    if (script_file_load_hdr(stream, &hdr) && script_file_load_code(stream, &file)) {
++        for (index = 0; index < file.num_entries; index++) {
++            const ScriptCondition* entry = &(file.entries[index]);
++
++            if (entry->type == SCT_OBJ_HAS_ITEM_NAMED) {
++                visit(item_name_in(entry->op_type[1], entry->op_value[1]), SCRIPT_ITEM_ASKED);
++            } else if (entry->type == SCT_OBJ_IS_WIELDING_ITEM) {
++                visit(item_name_in(entry->op_type[1], entry->op_value[1]), SCRIPT_ITEM_ASKED);
++            }
++
++            visit_items_of_action(&(entry->action), visit);
++            visit_items_of_action(&(entry->els), visit);
++        }
++    }
++
++    if (file.entries != NULL) {
++        FREE(file.entries);
++    }
++
++    tig_file_fclose(stream);
++}

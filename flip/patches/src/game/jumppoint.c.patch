@@ -1,0 +1,26 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/jumppoint.c b/src/game/jumppoint.c
+index fa868c2b3812a4d9b14071039c32e28f39c0b562..08ba95f4bd283190f7097c9f7f9112f2cd438493 100755
+--- a/src/game/jumppoint.c
++++ b/src/game/jumppoint.c
+@@ -545,6 +545,17 @@ bool jumppoint_is_empty(void)
+     return jumppoints_count == 0;
+ }
+ 
++// Flip:
++int jumppoint_count(void)
++{
++    return jumppoints_count;
++}
++
++const JumpPoint* jumppoint_at(int index)
++{
++    return &(jumppoints[index]);
++}
++
+ /**
+  * Invalidates the screen rect of a jumppoint at the specified index.
+  *

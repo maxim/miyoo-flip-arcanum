@@ -1,0 +1,16 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/area.h b/src/game/area.h
+index 03c1019d4011142522f680de11f7590341661ad2..bb3944ee03cabfaa8e459b9b6370999be7af91e4 100755
+--- a/src/game/area.h
++++ b/src/game/area.h
+@@ -16,6 +16,7 @@ int area_count(void);
+ char* area_get_name(int area);
+ char* area_get_description(int area);
+ int64_t area_get_location(int area);
++bool area_is_unnamed(int area); // Flip:
+ void area_get_wm_offset(int area, int* x, int* y);
+ bool area_is_known(int64_t pc_obj, int area);
+ bool area_set_known(int64_t pc_obj, int area);

@@ -1,0 +1,25 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/cyclic_ui.h b/src/ui/cyclic_ui.h
+index 4615671d16502b3f083d953d7627f76999e081f1..4531a55257be521e05ec538189aee8c22f2e9014 100755
+--- a/src/ui/cyclic_ui.h
++++ b/src/ui/cyclic_ui.h
+@@ -37,4 +37,16 @@ void cyclic_ui_control_enable(int id, bool enabled);
+ void cyclic_ui_control_set(int id, int value);
+ int cyclic_ui_control_get(int id);
+ 
++// Flip: for the options in large type (flip/options.c).
++const char* cyclic_ui_control_title(int id);
++bool cyclic_ui_control_is_enabled(int id);
++bool cyclic_ui_control_is_bar(int id);
++int cyclic_ui_control_max(int id);
++
++// The words for the current value, unless it's a bar.
++const char* cyclic_ui_control_text(int id);
++
++// Presses the arrow on its left or right.
++void cyclic_ui_control_turn(int id, bool right);
++
+ #endif /* ARCANUM_UI_CYCLIC_UI_H_ */

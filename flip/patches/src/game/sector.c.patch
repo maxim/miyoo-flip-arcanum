@@ -1,0 +1,76 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/sector.c b/src/game/sector.c
+index 06cbd8a6f14853b1402eadc1c8b9a809ba4d648a..f0f5457d5fc4549032d438b467359b5250c33573 100755
+--- a/src/game/sector.c
++++ b/src/game/sector.c
+@@ -3,6 +3,7 @@
+ #include <inttypes.h>
+ #include <stdio.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/feature.h"
+ #include "game/gamelib.h"
+ #include "game/li.h"
+@@ -69,6 +70,7 @@ static bool sector_save_editor(Sector* sector);
+ static bool sector_save_editor_internal(Sector* sector, const char* base_path);
+ static bool sector_save_game(Sector* sector);
+ static void sector_validate_game(const char* section);
++static void sector_validate_game_again(const char* section); // Flip:
+ static void sector_validate_editor(const char* section);
+ static bool sector_cache_find_by_id(int64_t id, int* index_ptr);
+ static bool sector_cache_find_unused(unsigned int* index_ptr);
+@@ -1590,7 +1592,7 @@ bool sector_load_game(int64_t id, Sector* sector)
+         }
+     }
+ 
+-    sector_validate_game("sector pre-load");
++    sector_validate_game_again("sector pre-load");
+     if (!generated) {
+         li_update();
+         sec_stream = tig_file_fopen(sec_path, "rb");
+@@ -1815,7 +1817,7 @@ bool sector_load_game(int64_t id, Sector* sector)
+         }
+     }
+ 
+-    sector_validate_game("sector post-load (pre-fold)");
++    sector_validate_game_again("sector post-load (pre-fold)");
+     li_update();
+     objlist_fold(&(sector->objects), id, datetime_is_at_least_milliseconds(&(sector->datetime), 3000));
+     li_update();
+@@ -2077,7 +2079,7 @@ bool sector_save_game(Sector* sector)
+         // FIX (porting bug #193): the post-save validation runs whether or
+         // not anything was written (0x4D2750 calls it outside the flags
+         // block); CE returned before it.
+-        sector_validate_game("sector post-save");
++        sector_validate_game_again("sector post-save");
+         return true;
+     }
+ 
+@@ -2198,7 +2200,7 @@ bool sector_save_game(Sector* sector)
+         tig_file_remove(path);
+         return false;
+     }
+-    sector_validate_game("sector post-save");
++    sector_validate_game_again("sector post-save");
+ 
+     return true;
+ }
+@@ -2212,6 +2214,15 @@ void sector_validate_game(const char* section)
+     }
+ }
+ 
++// Flip: skip repeated object scans inside sector_lock. Keep the checks
++// before saving and after folding in objects and lights.
++static void sector_validate_game_again(const char* section)
++{
++    if (!flip_enabled() || !in_sector_lock) {
++        sector_validate_game(section);
++    }
++}
++
+ // 0x4D2C30
+ void sector_validate_editor(const char* section)
+ {

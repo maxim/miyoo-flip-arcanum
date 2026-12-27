@@ -1,0 +1,16 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/skill.h b/src/game/skill.h
+index 6f423743ef26cd4a7f98641082b93b01e98c44b5..85bfe8e68cf3e7b1b8aad9db4e5b7108b6bfb412 100755
+--- a/src/game/skill.h
++++ b/src/game/skill.h
+@@ -194,6 +194,7 @@ int tech_skill_min_stat_level_required(int skill_level);
+ bool skill_check_stat(int64_t obj, int stat, int value);
+ bool skill_use(int64_t obj, int skill, int64_t target_obj, unsigned int flags);
+ bool skill_steal_item(int64_t obj, int64_t target_obj, int64_t item_obj);
++int skill_steal_quantity(int64_t item_obj); // Flip:
+ bool skill_plant_item(int64_t obj, int64_t target_obj, int64_t item_obj);
+ bool skill_disarm_trap(int64_t obj, int a2, int64_t target_obj);
+ void skill_invocation_init(SkillInvocation* skill_invocation);

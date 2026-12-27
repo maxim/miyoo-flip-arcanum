@@ -1,0 +1,61 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/cyclic_ui.c b/src/ui/cyclic_ui.c
+index 62d56fdaf42551c9a763f8e63bc49cdfc5fe3635..68e5e9be6cf83bf3a69ebc6121a25c18b2a125fc 100755
+--- a/src/ui/cyclic_ui.c
++++ b/src/ui/cyclic_ui.c
+@@ -998,3 +998,52 @@ void cycle_right(CyclicUiControl* ctrl)
+     // Redraw.
+     cyclic_ui_refresh_level(ctrl);
+ }
++
++// ----- Flip: see the header -----
++
++const char* cyclic_ui_control_title(int id)
++{
++    const char* title = cyclic_ui_controls[id].info.title;
++
++    return title != NULL ? title : "";
++}
++
++bool cyclic_ui_control_is_enabled(int id)
++{
++    return cyclic_ui_controls[id].info.enabled;
++}
++
++bool cyclic_ui_control_is_bar(int id)
++{
++    return cyclic_ui_controls[id].info.type == CYCLIC_UI_CONTROL_NUMERIC_BAR;
++}
++
++int cyclic_ui_control_max(int id)
++{
++    return cyclic_ui_controls[id].max_value;
++}
++
++const char* cyclic_ui_control_text(int id)
++{
++    const CyclicUiControl* ctrl = &(cyclic_ui_controls[id]);
++    MesFileEntry mes_file_entry;
++
++    switch (ctrl->info.type) {
++    case CYCLIC_UI_CONTROL_MESSAGE_FILE:
++        mes_file_entry.num = ctrl->value;
++        return mes_search(ctrl->mes_file, &mes_file_entry) ? mes_file_entry.str : "";
++    case CYCLIC_UI_CONTROL_TEXT_ARRAY:
++        return ctrl->info.text_array[ctrl->value];
++    default:
++        return "";
++    }
++}
++
++void cyclic_ui_control_turn(int id, bool right)
++{
++    if (right) {
++        cycle_right(&(cyclic_ui_controls[id]));
++    } else {
++        cycle_left(&(cyclic_ui_controls[id]));
++    }
++}

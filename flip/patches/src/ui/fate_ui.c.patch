@@ -1,0 +1,44 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/fate_ui.c b/src/ui/fate_ui.c
+index a89a6a331bf5878c122a5a8757a5864d979116d7..0496772a898a65f5d1f405c5a552b64472ac3dd4 100755
+--- a/src/ui/fate_ui.c
++++ b/src/ui/fate_ui.c
+@@ -342,3 +342,35 @@ void fate_ui_handle_fate_resolved(int64_t obj, int fate)
+ 
+     charedit_refresh();
+ }
++
++// Flip: whether its window is up.
++bool fate_ui_is_open(void)
++{
++    return fate_ui_window != TIG_WINDOW_HANDLE_INVALID;
++}
++
++// ----- Flip: see the header -----
++
++int64_t fate_ui_obj_get(void)
++{
++    return fate_ui_obj;
++}
++
++const char* fate_ui_name(int fate)
++{
++    MesFileEntry mes_file_entry;
++
++    mes_file_entry.num = fate;
++    return mes_search(fate_ui_mes, &mes_file_entry) ? mes_file_entry.str : "";
++}
++
++// As if the mouse had done it.
++void fate_ui_choose(int fate, bool on)
++{
++    TigMessage msg = { 0 };
++
++    msg.type = TIG_MESSAGE_BUTTON;
++    msg.data.button.button_handle = fate_ui_buttons[fate].button_handle;
++    msg.data.button.state = on ? TIG_BUTTON_STATE_PRESSED : TIG_BUTTON_STATE_RELEASED;
++    fate_ui_message_filter(&msg);
++}

@@ -1,0 +1,59 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/src/message.c b/first_party/tig/src/message.c
+index 239177d5127f2e0f19edac310d9beaf5fcf48187..3c4fabb241f4bda1c463ae0aec73d6717350008e 100755
+--- a/first_party/tig/src/message.c
++++ b/first_party/tig/src/message.c
+@@ -45,6 +45,14 @@ static TigMessageListNode* tig_message_queue_head;
+ // 0x62B298
+ static int tig_message_key_handlers_count;
+ 
++// Flip: see `TigMessageListener`.
++static const TigMessageListener* tig_message_listener;
++
++void tig_message_set_listener(const TigMessageListener* listener)
++{
++    tig_message_listener = listener;
++}
++
+ // 0x52B6D0
+ int tig_message_init(TigInitInfo* init_info)
+ {
+@@ -93,6 +101,11 @@ void tig_message_ping(void)
+     SDL_Renderer* renderer;
+     int index;
+ 
++    // Flip: waits here for the next frame.
++    if (tig_message_listener != NULL) {
++        tig_message_listener->before();
++    }
++
+     message.type = TIG_MESSAGE_PING;
+     message.timestamp = tig_ping_timestamp;
+     tig_message_enqueue(&message);
+@@ -115,6 +128,11 @@ void tig_message_ping(void)
+     while (SDL_PollEvent(&event)) {
+         SDL_ConvertEventToRenderCoordinates(renderer, &event);
+ 
++        // Flip: the gamepad, and a mouse over only a part of the picture.
++        if (tig_message_listener != NULL && tig_message_listener->event(&event)) {
++            continue;
++        }
++
+         switch (event.type) {
+         // CE: the game is active while the pointer is over its window; the
+         // original follows WM_ACTIVATEAPP (0x52bb16, 0x52bb5c-0x52bb69).
+@@ -164,6 +182,11 @@ void tig_message_ping(void)
+             break;
+         }
+     }
++
++    // Flip: act on what was pressed.
++    if (tig_message_listener != NULL) {
++        tig_message_listener->after();
++    }
+ }
+ 
+ // 0x52B890

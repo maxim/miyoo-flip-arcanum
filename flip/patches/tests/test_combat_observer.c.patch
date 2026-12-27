@@ -1,0 +1,20 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/tests/test_combat_observer.c b/tests/test_combat_observer.c
+index 02202f6c9570027016e057683ad41e8936fb02fa..4df0accb4d34d887b585a13e92448bae78897688 100644
+--- a/tests/test_combat_observer.c
++++ b/tests/test_combat_observer.c
+@@ -2188,6 +2188,11 @@ bool __wrap_object_create(int64_t proto_obj, int64_t loc, int64_t* obj_ptr)
+         *obj_ptr = OBJ_HANDLE_NULL;
+         return false;
+     }
++    // The full-pack test supplies a coin stack instead of loading a map.
++    extern bool test_flip_deal_creation(int64_t* result);
++    if (test_flip_deal_creation(obj_ptr)) {
++        return *obj_ptr != OBJ_HANDLE_NULL;
++    }
+     return __real_object_create(proto_obj, loc, obj_ptr);
+ }
+ 

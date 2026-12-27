@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:24 -0500
+Subject: [PATCH] Keep Last Save in order on coarse clocks
+
+Two saves within one filesystem tick, or a clock set back, could
+make Last Save choose an older game. On Linux, advance a new label
+by a FAT timestamp step when needed and preserve label times during
+backup and rollback. A failed timestamp change does not fail a save.
+
+diff --git a/src/game/save_transaction.c b/src/game/save_transaction.c
+index c710aa828394c7c2ca3ba300e407d08a98a1125c..afd1df1e7cc8ab7b4cf405094c721269bd29d88a 100644
+--- a/src/game/save_transaction.c
++++ b/src/game/save_transaction.c
+@@ -235,6 +235,43 @@ static bool remove_other_labels(const SaveTransaction* record, const char* keep)
+     return ok;
+ }
+ 
++// Last Save compares label times. Try to stay one FAT timestamp step ahead
++// even if the clock went back. A failed timestamp change doesn't fail the save.
++#define LABEL_STEP 2
++
++static bool set_time(const char* path, time_t seconds)
++{
++#ifdef __linux__
++    char native[TIG_MAX_PATH];
++    struct timespec times[2] = { { .tv_sec = seconds }, { .tv_sec = seconds } };
++    if (tig_file_extract(path, native) && utimensat(AT_FDCWD, native, times, 0) == 0) return true;
++#endif
++    tig_debug_printf("save transaction: cannot set the time of %s\n", path);
++    return false;
++}
++
++static void put_last(const char* staged_label)
++{
++    TigFileInfo staged;
++    TigFileList list;
++    time_t newest = 0;
++    tig_file_list_create(&list, "save\\slot*.gsi");
++    for (unsigned int i = 0; i < list.count; i++) {
++        if (list.entries[i].modify_time > newest) newest = list.entries[i].modify_time;
++    }
++    tig_file_list_destroy(&list);
++    if (newest != 0 && tig_file_exists(staged_label, &staged) && staged.modify_time < newest + LABEL_STEP) {
++        set_time(staged_label, newest + LABEL_STEP);
++    }
++}
++
++// Try to preserve the original timestamp when copying a label.
++static void keep_time(const char* src, const char* dst)
++{
++    TigFileInfo info;
++    if (tig_file_exists(src, &info)) set_time(dst, info.modify_time);
++}
++
+ // tig_file_copy's contract does not check both buffered closes. Recovery must
+ // never replace a live file with a copy whose final flush failed.
+ static bool checked_copy(const char* src, const char* dst)
+@@ -269,6 +306,7 @@ static bool checked_copy(const char* src, const char* dst)
+     if (tig_file_fclose(output) != 0) {
+         ok = false;
+     }
++    if (ok) keep_time(src, dst);
+     return ok;
+ }
+ 
+@@ -488,6 +526,7 @@ bool save_transaction_commit(const char* name, const char* description)
+             }
+         }
+     }
++    put_last(SAVE_TRANSACTION_STAGE ".gsi");
+     stream = tig_file_fopen(RECORD_TMP, "wb");
+     if (stream == NULL) {
+         return false;
+diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
+index 7a731a140db2ba647203f3d1222202bf437d9219..fd50f605b00fbd393b7e528ede2b277f4fb0bf37 100644
+--- a/tests/test_save_slot.c
++++ b/tests/test_save_slot.c
+@@ -646,6 +646,60 @@ TEST(recovery_itself_survives_every_io_failure_and_interruption)
+     }
+ }
+ 
++#ifdef __linux__
++// Which save is the newest goes by these times.
++static time_t time_of(const char* path)
++{
++    struct stat st;
++
++    CHECK_INT(stat(path, &st), 0);
++    return st.st_mtime;
++}
++
++static void set_time_of(const char* path, time_t seconds)
++{
++    CHECK_INT(utime(path, &(struct utimbuf) { seconds, seconds }), 0);
++}
++
++TEST(a_new_label_is_later_than_all_others)
++{
++    time_t ahead = time(NULL) + 3600;
++
++    // The clock was set back since this one was made.
++    begin(true);
++    write_text(REPO "/Save/SlotAutoAuto-Save.gsi", "from the future");
++    set_time_of(REPO "/Save/SlotAutoAuto-Save.gsi", ahead);
++    CHECK(save_transaction_commit(slot_name, "description"));
++    CHECK_INT(time_of(REPO "/Save/Slot0001description.gsi") - ahead, 2);
++    check_generation(true, true);
++    end();
++
++    // Within the same two seconds, which is all that FAT knows.
++    begin(true);
++    ahead = time(NULL);
++    write_text(REPO "/Save/SlotAutoAuto-Save.gsi", "just now");
++    set_time_of(REPO "/Save/SlotAutoAuto-Save.gsi", ahead);
++    CHECK(save_transaction_commit(slot_name, "description"));
++    CHECK(time_of(REPO "/Save/Slot0001description.gsi") >= ahead + 2);
++    end();
++}
++
++TEST(a_restored_label_keeps_its_time)
++{
++    begin(true);
++    set_time_of(REPO "/Save/Slot0001description.gsi", 1100000000);
++    fail_publish = fail_restore = true;
++    CHECK(!save_transaction_commit(slot_name, "description"));
++    reset_faults();
++    CHECK(access(TXN "/pending", F_OK) == 0);
++    CHECK(save_transaction_recover());
++    CHECK_INT(time_of(REPO "/Save/Slot0001description.gsi"), 1100000000);
++    check_generation(false, true);
++    end();
++}
++
++#endif
++
+ TEST(legacy_backups_and_corrupt_records_are_preserved_not_guessed_at)
+ {
+     begin(true);
+@@ -954,6 +1008,10 @@ void test_save_slot_suite(void)
+     RUN(changing_a_slot_label_never_leaves_two_metadata_files);
+     RUN(rollback_does_not_need_another_archive_worth_of_free_space);
+     RUN(a_torn_marker_rename_with_both_names_still_recovers);
++#ifdef __linux__
++    RUN(a_new_label_is_later_than_all_others);
++    RUN(a_restored_label_keeps_its_time);
++#endif
+     RUN(overwriting_an_imported_slot_retires_every_old_valid_label);
+     RUN(clean_commit_preserves_slot_names_and_loadable_archives);
+     RUN(exact_slot_resolution_uses_the_newest_label_within_the_requested_slot);

@@ -1,0 +1,90 @@
+#!/bin/bash
+# Build the engine for the Miyoo Flip, into out/. Needs only Docker.
+#   ./build                       the engine with everything from this repo
+#   SOURCE=dir OUT=dir ./build    the engine in that folder, as it is
+#
+# What's compiled stays in a folder beside the result, such as out-build, so
+# the next build is quick. Delete it to start over.
+#   CCACHE_DIR=dir      where to keep compiled files instead
+#   KEEP_SYMBOLS=1      keep function names, for readable crash reports
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+
+fail() { echo "$*" >&2; exit 1; }
+
+command -v docker > /dev/null || fail "Docker is missing. Get it from https://docs.docker.com/get-docker/"
+docker info > /dev/null 2>&1 || fail "Docker isn't running. Start it and try again."
+
+# Named after the Dockerfile's contents, so a changed one makes a new image.
+image=arcanum-flip-build:$(git hash-object "$here/Dockerfile" | cut -c1-12)
+
+if ! docker image inspect "$image" > /dev/null 2>&1; then
+  echo "Making the image to build in. This takes a few minutes, once."
+  docker build --platform linux/arm64 -t "$image" - < "$here/Dockerfile" ||
+    fail "The image didn't build. If it says \"exec format error\", this computer can't run ARM programs yet:
+  docker run --privileged --rm tonistiigi/binfmt --install arm64"
+fi
+
+if [ -n "${SOURCE:-}" ]; then
+  [ -n "${OUT:-}" ] || fail "Say where the engine should go: SOURCE=dir OUT=dir ./build"
+else
+  echo "Getting the engine and putting the changes on it."
+  "$here/prepare"
+  SOURCE=$here/engine
+  OUT=${OUT:-$here/out}
+fi
+
+mkdir -p "$OUT"
+source_dir=$(cd "$SOURCE" && pwd)
+out=$(cd "$OUT" && pwd)
+build=$out-build
+ccache=${CCACHE_DIR:-$build/ccache}
+mkdir -p "$build/engine" "$ccache"
+
+echo "Compiling. The first time takes a few minutes."
+docker run --rm -i --platform linux/arm64 --network none --user "$(id -u):$(id -g)" \
+  -v "$source_dir:/src:ro" -v "$build/engine:/build" -v "$out:/out" -v "$ccache:/ccache" \
+  -e CCACHE_DIR=/ccache -e HOME=/tmp -e KEEP_SYMBOLS="${KEEP_SYMBOLS:-}" \
+  "$image" bash -se <<'INSIDE'
+set -euo pipefail
+
+# The original game ran on x86, where a char is signed. On ARM Linux it isn't.
+flags='-mtune=cortex-a55 -fno-strict-aliasing -fsigned-char'
+
+# SDL_mixer turns on position-independent code for whatever is configured after
+# it. Turning it on for everything makes the first build the same as later ones.
+#
+# With our changes, the engine uses the SDL and FFmpeg that travel with it, from
+# ARCANUM_SDL3_DIR. The original ignores that and builds SDL into itself, for
+# which it's enough that it compiles: hence no window system.
+cmake -S /src -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+  -DCMAKE_C_FLAGS="$flags" -DCMAKE_C_STANDARD_LIBRARIES=-lm \
+  -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+  -DARCANUM_SDL3_DIR=/deps/sdl3 -DSDL_UNIX_CONSOLE_BUILD=ON \
+  -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+  -DFETCHCONTENT_SOURCE_DIR_SDL3=/deps/sdl3_source \
+  -DFETCHCONTENT_SOURCE_DIR_SDL3_MIXER=/deps/sdl3_mixer \
+  -DFETCHCONTENT_SOURCE_DIR_ZLIB=/deps/zlib \
+  -DFETCHCONTENT_SOURCE_DIR_FPATTERN=/deps/fpattern > /build/configure.log 2>&1 ||
+  { tail -40 /build/configure.log; exit 1; }
+
+cmake --build /build --target arcanum-ce --parallel 4 > /build/build.log 2>&1 ||
+  { grep -E 'error|undefined|FAILED' -A6 /build/build.log | head -60; exit 1; }
+
+cp -f /build/arcanum-ce /out/arcanum
+[ "$KEEP_SYMBOLS" ] || strip /out/arcanum
+
+# The libraries it needs on the Flip, and FFmpeg's source to go with them.
+mkdir -p /out/lib /out/source
+cp -Lf /deps/ffmpeg/lib/{libavcodec.so.60,libavformat.so.60,libavutil.so.58} /deps/sdl3/lib/libSDL3.so.0 /out/lib/
+cp -f /deps/ffmpeg-6.1.4.tar.xz /out/source/
+INSIDE
+
+# Whoever gets a copy of the build has to get these too. The Dockerfile says how
+# FFmpeg was compiled.
+cp "$here/Dockerfile" "$out/source/"
+rm -rf "$out/licenses"
+cp -R "$here/licenses" "$here/LICENSE" "$here/NOTICE" "$here/THIRD-PARTY.md" "$out/"
+
+echo "Done: $out/arcanum"

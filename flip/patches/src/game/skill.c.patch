@@ -1,0 +1,28 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/skill.c b/src/game/skill.c
+index d3b7ef5833e622b76287c244f1a6440fd10a497a..05ef579022bdff509b39875d7c4bc85a2e788f5f 100644
+--- a/src/game/skill.c
++++ b/src/game/skill.c
+@@ -1504,6 +1504,19 @@ bool skill_steal_item(int64_t obj, int64_t target_obj, int64_t item_obj)
+     return anim_goal_use_skill_on(obj, target_obj, item_obj, SKILL_PICK_POCKET, 0);
+ }
+ 
++// Flip: how many of these one theft takes. `skill_invocation_run` has the limits.
++int skill_steal_quantity(int64_t item_obj)
++{
++    switch (obj_field_int32_get(item_obj, OBJ_F_TYPE)) {
++    case OBJ_TYPE_GOLD:
++        return SDL_min(obj_field_int32_get(item_obj, OBJ_F_GOLD_QUANTITY), 100);
++    case OBJ_TYPE_AMMO:
++        return SDL_min(obj_field_int32_get(item_obj, OBJ_F_AMMO_QUANTITY), 20);
++    default:
++        return 1;
++    }
++}
++
+ /**
+  * Initiates a pickpocket skill usage animation (planting mode).
+  *

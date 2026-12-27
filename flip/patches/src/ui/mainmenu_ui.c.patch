@@ -1,0 +1,243 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/mainmenu_ui.c b/src/ui/mainmenu_ui.c
+index 7a0cb1e9d0ea4f6a2a28fdedf13a6d228a358a27..66d22cccef5c8739cd42378f80f2456260b92691 100755
+--- a/src/ui/mainmenu_ui.c
++++ b/src/ui/mainmenu_ui.c
+@@ -4,6 +4,7 @@
+ 
+ #include <stdio.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/area.h"
+ #include "game/background.h"
+ #include "game/critter.h"
+@@ -2053,6 +2054,7 @@ void mainmenu_ui_start(MainMenuType type)
+                 exit(EXIT_FAILURE);
+             }
+             mainmenu_ui_window_type = MM_WINDOW_0;
++            flip_place_forget(); // Flip: back to the title
+             mainmenu_ui_outside_game = true;
+             mainmenu_ui_open();
+             object_hover_obj_set(OBJ_HANDLE_NULL);
+@@ -2242,6 +2244,7 @@ bool mainmenu_ui_handle(void)
+     }
+ 
+     broadcast_ui_close();
++    flip_place_load(&mainmenu_ui_gsi, mainmenu_ui_load_game_by_name); // Flip:
+ 
+     // CE: the reproducible-run harness. Loads the newest save as if the
+     // player had picked it from the load screen, so a scripted run reaches
+@@ -2330,6 +2333,7 @@ bool mainmenu_ui_handle(void)
+     }
+ 
+     while (mainmenu_ui_active) {
++        if (!mainmenu_ui_outside_game) flip_place_tick(true); // Flip:
+         tig_ping();
+         tig_timer_now(&timestamp);
+         timeevent_ping(timestamp);
+@@ -2377,7 +2381,13 @@ bool mainmenu_ui_is_active(void)
+ // 0x541690
+ TigWindowModalDialogChoice mainmenu_ui_confirm_quit(void)
+ {
+-    return mainmenu_ui_confirm(5100); // "Are you sure you want to quit?"
++    TigWindowModalDialogChoice choice;
++
++    flip_question_quit(true, !mainmenu_ui_active || !mainmenu_ui_outside_game); // Flip:
++    choice = mainmenu_ui_confirm(5100); // "Are you sure you want to quit?"
++    flip_question_quit(false, false); // Flip:
++
++    return choice;
+ }
+ 
+ // 0x5416A0
+@@ -3546,6 +3556,7 @@ bool mainmenu_ui_load_game_handle_delete(void)
+     }
+ 
+     if (!gamelib_delete(mainmenu_ui_gsl.names[window->selected_index])) {
++        flip_message_str("This save can't be deleted."); // Flip: the original said nothing.
+         return false;
+     }
+ 
+@@ -3728,6 +3739,8 @@ void mainmenu_ui_save_game_destroy(void)
+     intgame_pc_lens_do(PC_LENS_MODE_NONE, NULL);
+ }
+ 
++static bool mainmenu_ui_saves_renames; // Flip: see `mainmenu_ui_saves_save`.
++
+ // 0x5435D0
+ bool mainmenu_ui_save_game_execute(int btn)
+ {
+@@ -3746,7 +3759,10 @@ bool mainmenu_ui_save_game_execute(int btn)
+ 
+     if (v1 > 0) {
+         name = strcpy(fname, mainmenu_ui_gsl.names[v1 - 1]);
+-        strcpy(mainmenu_ui_textedit_buffer, mainmenu_ui_gsl.names[v1 - 1] + 8);
++        // Flip: our page says what it's called from now on.
++        if (!mainmenu_ui_saves_renames) {
++            strcpy(mainmenu_ui_textedit_buffer, mainmenu_ui_gsl.names[v1 - 1] + 8);
++        }
+         fname[8] = '\0';
+ 
+         if (mainmenu_ui_confirm(5064)) {
+@@ -3756,6 +3772,7 @@ bool mainmenu_ui_save_game_execute(int btn)
+         // The original took the number after the first name in the list,
+         // which could be a save that's there, and gave up after 9998.
+         if (!save_transaction_free_slot(fname)) {
++            flip_message_str("There's no number left for a new save. Delete one first.");
+             return false;
+         }
+         name = fname;
+@@ -4210,6 +4227,7 @@ bool mainmenu_ui_save_game_handle_delete(void)
+     }
+ 
+     if (!gamelib_delete(mainmenu_ui_gsl.names[window->selected_index - 1])) {
++        flip_message_str("This save can't be deleted."); // Flip: the original said nothing.
+         return false;
+     }
+ 
+@@ -5274,7 +5292,7 @@ void mainmenu_ui_create_window_func(bool should_display)
+     int idx;
+     int rc;
+ 
+-    if (mainmenu_ui_suppress_display) {
++    if (mainmenu_ui_suppress_display || flip_place_loading()) { // Flip: no flash of the title
+         should_display = false;
+     }
+ 
+@@ -6595,6 +6613,7 @@ void mainmenu_ui_textedit_on_change(TextEdit* textedit)
+ // 0x549580
+ void mainmenu_ui_exit_game(void)
+ {
++    flip_place_forget(); // Flip: this path exits without returning to main.
+     tig_debug_printf("mainmenu_ui_exit_game: Exiting Game!\n");
+     gameuilib_mod_unload();
+     gamelib_mod_unload();
+@@ -6604,6 +6623,7 @@ void mainmenu_ui_exit_game(void)
+     // FIX (porting bug #253): the exit report lists every block (0x5495a3
+     // push 2); CE grouped them. Debug log only.
+     tig_memory_print_stats(TIG_MEMORY_STATS_PRINT_ALL_BLOCKS);
++    flip_leave(EXIT_SUCCESS); // Flip:
+     exit(EXIT_SUCCESS);
+ }
+ 
+@@ -6824,3 +6844,117 @@ void mainmenu_ui_female_chars_probe(void)
+         }
+     }
+ }
++
++// ----- Flip: what our own pages use of these windows -----
++
++static void mainmenu_ui_send_button(tig_button_handle_t button_handle, TigButtonState state)
++{
++    TigMessage msg = { 0 };
++
++    tig_timer_now(&(msg.timestamp));
++    msg.type = TIG_MESSAGE_BUTTON;
++    msg.data.button.button_handle = button_handle;
++    msg.data.button.state = state;
++    mainmenu_ui_message_filter(&msg);
++}
++
++void mainmenu_ui_press_button(int index)
++{
++    MainMenuWindowInfo* window = main_menu_window_info[mainmenu_ui_window_type];
++    MainMenuWindowType type = mainmenu_ui_window_type;
++    tig_button_handle_t button_handle = window->buttons[index].button_handle;
++
++    gsound_play_sfx(window->buttons[index].art_num == -1 ? SND_INTERFACE_MORPHTEXT_CLICK : 0, 1);
++    mainmenu_ui_send_button(button_handle, TIG_BUTTON_STATE_PRESSED);
++
++    // Some windows act on the press already, and may be gone now.
++    if (mainmenu_ui_active && mainmenu_ui_window_type == type) {
++        mainmenu_ui_send_button(button_handle, TIG_BUTTON_STATE_RELEASED);
++    }
++}
++
++void mainmenu_ui_back(void)
++{
++    gsound_play_sfx(0, 1);
++    mainmenu_ui_window_cmd(3);
++    if (mainmenu_ui_window_type == MM_WINDOW_0) {
++        mainmenu_ui_dismiss();
++    }
++}
++
++const GameSaveList* mainmenu_ui_saves_get(void)
++{
++    return &mainmenu_ui_gsl;
++}
++
++bool mainmenu_ui_saves_load(int index)
++{
++    main_menu_window_info[MM_WINDOW_LOAD_GAME]->selected_index = index;
++
++    // The window only has the details of what was selected in it.
++    if (mainmenu_ui_gsi_loaded) {
++        gamelib_saveinfo_exit(&mainmenu_ui_gsi);
++    }
++    mainmenu_ui_gsi_loaded = gamelib_saveinfo_load(mainmenu_ui_gsl.names[index], &mainmenu_ui_gsi);
++    mainmenu_ui_window_cmd(2);
++    return !mainmenu_ui_active || mainmenu_ui_window_type != MM_WINDOW_LOAD_GAME;
++}
++
++bool mainmenu_ui_saves_delete(int index)
++{
++    if (mainmenu_ui_window_type == MM_WINDOW_LOAD_GAME) {
++        main_menu_window_info[MM_WINDOW_LOAD_GAME]->selected_index = index;
++        return mainmenu_ui_load_game_handle_delete();
++    }
++
++    // The first one in the window that saves is for a new save.
++    main_menu_window_info[MM_WINDOW_SAVE_GAME]->selected_index = index + 1;
++    return mainmenu_ui_save_game_handle_delete();
++}
++
++bool mainmenu_ui_saves_save(int index, const char* name)
++{
++    bool saved;
++
++    main_menu_window_info[MM_WINDOW_SAVE_GAME]->selected_index = index + 1;
++    SDL_strlcpy(mainmenu_ui_textedit_buffer, name, 24);
++
++    mainmenu_ui_saves_renames = true;
++    saved = mainmenu_ui_save_game_execute(-1);
++    mainmenu_ui_saves_renames = false;
++
++    return saved;
++}
++
++char* mainmenu_ui_new_char_name(void)
++{
++    return mainmenu_ui_textedit_buffer;
++}
++
++// The first prototype is the generic one.
++int mainmenu_ui_pregen_char_count(void)
++{
++    return mainmenu_ui_pregen_char_cnt - 1;
++}
++
++int64_t mainmenu_ui_pregen_char_get(int index)
++{
++    return obj_pool_perm_lookup(obj_get_id(proto_get_by_description(index + 1 + BP_GENERIC_PC)));
++}
++
++void mainmenu_ui_pregen_char_select(int index)
++{
++    mainmenu_ui_pregen_char_idx = index + 1;
++    mainmenu_ui_pregen_char_obj = mainmenu_ui_pregen_char_get(index);
++}
++
++bool mainmenu_ui_can_be_female(void)
++{
++    return !mainmenu_ui_female_chars_missing
++        && mainmenu_ui_race_available_for_female(stat_level_get(player_get_local_pc_obj(), STAT_RACE));
++}
++
++int mainmenu_ui_options_tab_get(void)
++{
++    return mainmenu_ui_options_tab;
++}

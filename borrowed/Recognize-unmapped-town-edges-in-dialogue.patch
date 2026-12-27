@@ -1,0 +1,245 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:17 -0500
+Subject: [PATCH] Recognize unmapped town edges in dialogue
+
+Followers on the Isle of Despair could miss lines when a sector had
+no town map. For dialogue alone, accept a missing town map within
+the nearest area's radius. Keep the radius check even in the
+fallback and still reject two different mapped towns.
+
+Reported and investigated by Dergash:
+https://github.com/alexbatalov/arcanum-ce/issues/167
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/a304b92a
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+
+diff --git a/src/game/area.c b/src/game/area.c
+index e729780c00fc759bbc604492fc8b51cad2a42672..1667b513787e7faebb5250a6e914fb80f9bd71d2 100755
+--- a/src/game/area.c
++++ b/src/game/area.c
+@@ -21,7 +21,7 @@ typedef uint8_t AreaFlags;
+ #define AREA_KNOWN 0x1u
+ 
+ static int get_nearest_area(int64_t obj);
+-static int area_from_loc(int64_t loc);
++static int area_from_loc(int64_t loc, bool for_dialog);
+ 
+ /**
+  * The number of areas.
+@@ -741,7 +741,7 @@ int area_get_nearest_area_in_range(int64_t loc, bool safe)
+  *
+  * 0x4CB630
+  */
+-int area_from_loc(int64_t loc)
++int area_from_loc(int64_t loc, bool for_dialog)
+ {
+     int loc_townmap;
+     int area;
+@@ -749,7 +749,7 @@ int area_from_loc(int64_t loc)
+ 
+     // Retrieve the townmap for the sector containing the specified location.
+     loc_townmap = townmap_get(sector_id_from_loc(loc));
+-    if (loc_townmap == TOWNMAP_NONE) {
++    if (!for_dialog && loc_townmap == TOWNMAP_NONE) {
+         return AREA_UNKNOWN;
+     }
+ 
+@@ -761,7 +761,12 @@ int area_from_loc(int64_t loc)
+ 
+     // Retrieve the townmap from the sector containing area's origin location.
+     area_townmap = townmap_get(sector_id_from_loc(area_get_location(area)));
+-    if (area_townmap == TOWNMAP_NONE) {
++    // On the Isle of Despair either sector can lack a town map.
++    // Only dialogue gets this fallback, and only inside the area's own radius.
++    if (loc_townmap == TOWNMAP_NONE || area_townmap == TOWNMAP_NONE) {
++        if (for_dialog && location_dist(loc, area_get_location(area)) < area_radiuses[area]) {
++            return area;
++        }
+         return AREA_UNKNOWN;
+     }
+ 
+@@ -780,7 +785,7 @@ int area_from_loc(int64_t loc)
+  *
+  * 0x4CB6A0
+  */
+-int area_of_object(int64_t obj)
++static int area_of_object_internal(int64_t obj, bool for_dialog)
+ {
+     int map;
+     int area;
+@@ -801,8 +806,18 @@ int area_of_object(int64_t obj)
+     // In this case attempt to obtain area from PC's location.
+     if (area == AREA_UNKNOWN
+         && map == map_by_type(MAP_TYPE_START_MAP)) {
+-        area = area_from_loc(obj_field_int64_get(obj, OBJ_F_LOCATION));
++        area = area_from_loc(obj_field_int64_get(obj, OBJ_F_LOCATION), for_dialog);
+     }
+ 
+     return area;
+ }
++
++int area_of_object(int64_t obj)
++{
++    return area_of_object_internal(obj, false);
++}
++
++int area_of_object_for_dialog(int64_t obj)
++{
++    return area_of_object_internal(obj, true);
++}
+diff --git a/src/game/area.h b/src/game/area.h
+index c3c1ef7e9a46db591d0b57d0af8453510617c95f..03c1019d4011142522f680de11f7590341661ad2 100755
+--- a/src/game/area.h
++++ b/src/game/area.h
+@@ -24,5 +24,6 @@ void area_reset_last_known_area(int64_t pc_obj);
+ int area_get_nearest_known_area(int64_t loc, int64_t pc_obj, int64_t range);
+ int area_get_nearest_area_in_range(int64_t loc, bool safe);
+ int area_of_object(int64_t obj);
++int area_of_object_for_dialog(int64_t obj);
+ 
+ #endif /* ARCANUM_GAME_AREA_H_ */
+diff --git a/src/game/dialog.c b/src/game/dialog.c
+index c0ebce8ac93b755745ef19e60c64f655f7937d51..5185c4ca541405fbf6a77e80b7b7c82e68c11945 100755
+--- a/src/game/dialog.c
++++ b/src/game/dialog.c
+@@ -2008,17 +2008,14 @@ bool dialog_check_conditions(DialogState* a1, char* a2)
+                 }
+             }
+             break;
+-        case DIALOG_COND_IA:
+-            if (value > 0) {
+-                if (area_of_object(a1->pc_obj) != value) {
+-                    return false;
+-                }
+-            } else {
+-                if (area_of_object(a1->pc_obj) == -value) {
+-                    return false;
+-                }
++        case DIALOG_COND_IA: {
++            // Dialogue can reach an unmapped edge of town.
++            int area = area_of_object_for_dialog(a1->pc_obj);
++            if (value > 0 ? area != value : area == -(int64_t)value) {
++                return false;
+             }
+             break;
++        }
+         case DIALOG_COND_SC:
+             v39 = dialog_parse_second_number(pch);
+             v40 = spell_college_level_get(a1->pc_obj, value);
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 9299060763ce39a95e74b10d417f5bf675ed5c24..e8c23acb49167bebcfec9be0b4de2dd1720dda97 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1304,6 +1304,9 @@ target_link_options(arcanum-tests PRIVATE
+     "-Wl,--wrap=tile_art_id_at"
+     # test_compare_fixes: no slot dump from the null asserts (#388, #389).
+     "-Wl,--wrap=anim_stats"
++    "-Wl,--wrap=map_get_area"
++    "-Wl,--wrap=map_by_type"
++    "-Wl,--wrap=townmap_get"
+     "-Wl,--wrap=object_list_location"
+     "-Wl,--wrap=critter_leave_bed"
+     "-Wl,--wrap=timeevent_add_delay"
+diff --git a/tests/test_area.c b/tests/test_area.c
+index c3c45365d18aef72f81315c3227be67d74598f7f..7308e5e5d1dfbb91fce1e46f632762e69ecdfc6c 100644
+--- a/tests/test_area.c
++++ b/tests/test_area.c
+@@ -33,6 +33,11 @@
+ #endif
+ 
+ #include "game/area.h"
++#include "game/dialog.h"
++#include "game/location.h"
++#include "game/map.h"
++#include "game/sector.h"
++#include "game/townmap.h"
+ #include "game/obj.h"
+ #include "game/player.h"
+ 
+@@ -669,6 +674,72 @@ TEST(an_area_past_the_table_is_not_marked_known)
+     obj_harness_destroy(pc);
+ }
+ 
++#if ARCANUM_TESTS_GNU_LINK
++extern bool test_obj_find_move_off;
++static bool testing_island;
++static int origin_town;
++static int pc_town;
++
++bool __real_map_get_area(int map, int* area);
++bool __wrap_map_get_area(int map, int* area)
++{
++    if (testing_island) {
++        *area = AREA_UNKNOWN;
++        return true;
++    }
++    return __real_map_get_area(map, area);
++}
++
++int __real_map_by_type(int type);
++int __wrap_map_by_type(int type)
++{
++    return testing_island && type == MAP_TYPE_START_MAP ? map_current_map() : __real_map_by_type(type);
++}
++
++int __real_townmap_get(int64_t sector);
++int __wrap_townmap_get(int64_t sector)
++{
++    if (testing_island) {
++        return sector == sector_id_from_loc(area_get_location(1)) ? origin_town : pc_town;
++    }
++    return __real_townmap_get(sector);
++}
++
++bool dialog_check_conditions(DialogState* state, char* conditions);
++
++TEST(island_dialogue_reaches_an_unmapped_shore_but_not_another_town)
++{
++    DialogState state = { 0 };
++    CHECK(write_contiguous_areas(2));
++    CHECK(reload_areas());
++    state.pc_obj = obj_harness_create_proto(OBJ_TYPE_PC);
++    testing_island = true;
++    test_obj_find_move_off = true;
++    obj_field_int64_set(state.pc_obj, OBJ_F_LOCATION, location_make(1128, 2064));
++
++    origin_town = 5;
++    pc_town = TOWNMAP_NONE;
++    CHECK(dialog_check_conditions(&state, "ia 1"));
++    CHECK(!dialog_check_conditions(&state, "ia -1"));
++    CHECK_INT(area_of_object(state.pc_obj), AREA_UNKNOWN);
++
++    origin_town = TOWNMAP_NONE;
++    pc_town = 5;
++    CHECK(dialog_check_conditions(&state, "ia 1"));
++    origin_town = 6;
++    CHECK(!dialog_check_conditions(&state, "ia 1"));
++    origin_town = 5;
++    CHECK(dialog_check_conditions(&state, "ia 1"));
++
++    pc_town = TOWNMAP_NONE;
++    obj_field_int64_set(state.pc_obj, OBJ_F_LOCATION, location_make(2000, 2064));
++    CHECK(!dialog_check_conditions(&state, "ia 1"));
++    testing_island = false;
++    test_obj_find_move_off = false;
++    obj_harness_destroy(state.pc_obj);
++}
++#endif
++
+ void test_area_suite(void)
+ {
+     // The fixture lives beside the test binary and is found the way the game
+@@ -689,6 +760,9 @@ void test_area_suite(void)
+     RUN(an_original_layout_save_recovers_its_count);
+     RUN(an_implausible_count_is_refused);
+     RUN(an_area_past_the_table_is_not_marked_known);
++#if ARCANUM_TESTS_GNU_LINK
++    RUN(island_dialogue_reaches_an_unmapped_shore_but_not_another_town);
++#endif
+ 
+     if (area_fixture_loaded) {
+         area_mod_unload();

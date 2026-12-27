@@ -1,0 +1,150 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index 238d755daaa3b0e8dfc0fb7fe36b4b6274348bb0..cdc1c6f9ace9e122a66d51916c34fcf55013d765 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -535,8 +535,141 @@ TEST(a_drop_that_fails_costs_nothing)
+     obj_harness_destroy(pc);
+ }
+ 
++bool magictech_run_duplicate_find(int id, int spell, int64_t target, int* other);
++
++// A self spell from an item stacks with the wearer's own spell.
++TEST(a_self_spell_of_an_item_stacks_with_the_wearers_own)
++{
++    int64_t owner = living(OBJ_TYPE_PC);
++    int64_t other = living(OBJ_TYPE_NPC);
++    MagicTechRunInfo* runs = magictech_run_info;
++    MagicTechInfo* spells = magictech_spells;
++    magictech_run_info = calloc(512, sizeof(*magictech_run_info));
++    magictech_spells = calloc(1, sizeof(*magictech_spells));
++    magictech_spells[0].target_params[MAGICTECH_ACTION_BEGIN].tgt = TGT_SELF;
++    MagicTechRunInfo* run = &magictech_run_info[7];
++    run->flags = MAGICTECH_RUN_ACTIVE;
++    run->id = 7;
++    int types[] = { OBJ_TYPE_SCROLL, OBJ_TYPE_ARMOR, OBJ_TYPE_PC };
++    for (int i = 0; i < 3; i++) {
++        int64_t item = owner;
++        if (types[i] != OBJ_TYPE_PC) {
++            item = obj_harness_create_proto(types[i]);
++            obj_field_int32_set(item, OBJ_F_FLAGS, OF_INVENTORY);
++            obj_field_handle_set(item, OBJ_F_ITEM_PARENT, owner);
++        }
++        MagicTechInvocation cast;
++        magictech_invocation_init(&cast, item, 0);
++        run->source_obj.obj = cast.source_obj.obj;
++        run->parent_obj.obj = cast.parent_obj.obj;
++        CHECK(run->parent_obj.obj == owner);
++        int id = -1;
++        bool is_own = types[i] == OBJ_TYPE_PC;
++        CHECK(magictech_run_duplicate_find(8, 0, owner, &id) == is_own);
++        CHECK_INT(id, is_own ? 7 : -1);
++        CHECK(!magictech_run_duplicate_find(8, 0, other, NULL));
++        CHECK(!magictech_run_duplicate_find(7, 0, owner, NULL));
++        if (item != owner) obj_harness_destroy(item);
++    }
++    free(magictech_run_info);
++    free(magictech_spells);
++    magictech_run_info = runs;
++    magictech_spells = spells;
++    obj_harness_destroy(other);
++    obj_harness_destroy(owner);
++}
++
++static int64_t witness;
++static int64_t listened;
++int64_t __real_object_dist(int64_t a, int64_t b);
++int64_t __wrap_object_dist(int64_t a, int64_t b)
++{
++    if (witness && witness == a) {
++        listened = b;
++        return 1001; // beyond hearing, so no attack or map access
++    }
++    return __real_object_dist(a, b);
++}
++void ai_witness_attack(int64_t npc, int64_t source, int64_t target, int loudness);
++
++// Even witnesses on the attacker's side listen for the victim.
++TEST(a_blinded_witness_listens_for_the_victim_on_either_side)
++{
++    witness = living(OBJ_TYPE_NPC);
++    int64_t ally = living(OBJ_TYPE_NPC);
++    int64_t foe = living(OBJ_TYPE_NPC);
++    obj_field_int32_set(witness, OBJ_F_CRITTER_FLAGS, OCF_BLINDED);
++    critter_faction_set(witness, 5);
++    critter_faction_set(ally, 5);
++    critter_faction_set(foe, 7);
++    listened = 0;
++    ai_witness_attack(witness, foe, ally, 0);
++    CHECK(listened == ally);
++    listened = 0;
++    ai_witness_attack(witness, ally, foe, 0);
++    CHECK(listened == foe);
++    obj_harness_destroy(foe);
++    obj_harness_destroy(ally);
++    obj_harness_destroy(witness);
++    witness = 0;
++}
++
++int64_t test_wait_actor;
++TEST(wait_orders_schedule_the_right_follower_unless_charisma_is_extraordinary)
++{
++    actor = living(OBJ_TYPE_PC);
++    for (int extraordinary = 0; extraordinary <= 1; extraordinary++) {
++        int64_t npc = living(OBJ_TYPE_NPC);
++        stat_base_set(actor, STAT_CHARISMA, extraordinary ? 20 : 8);
++        obj_arrayfield_obj_set(actor, OBJ_F_CRITTER_FOLLOWER_IDX, 0, npc);
++        critter_leader_set(npc, actor);
++        test_wait_actor = -1;
++        ai_npc_wait(npc);
++        CHECK(test_wait_actor == (extraordinary ? -1 : npc));
++        CHECK(obj_field_int32_get(npc, OBJ_F_NPC_FLAGS) & ONF_AI_WAIT_HERE);
++        CHECK(critter_leader_get(npc) == actor);
++        obj_harness_destroy(npc);
++    }
++    test_wait_actor = 0;
++    obj_harness_destroy(actor);
++    actor = 0;
++}
++
++bool combat_turn_based_critter_skip(ObjectNode* node);
++
++TEST(stun_counts_down_as_the_turn_is_skipped)
++{
++    int64_t npc = living(OBJ_TYPE_NPC);
++    AnimRunInfo* run = anim_run_info;
++    AnimRunInfo saved = *run;
++    int high = anim_run_info_high_water;
++    memset(run, 0, sizeof(*run));
++    anim_run_info_high_water = 1;
++    run->flags = 1;
++    run->anim_obj = npc;
++    run->goals[0].type = AG_ANIMATE_STUNNED;
++    run->cur_stack_data = run->goals;
++    run->cur_stack_data->params[AGDATA_SCRATCH_VAL5].data = 6;
++    obj_field_int32_set(npc, OBJ_F_CRITTER_FLAGS, OCF_STUNNED);
++    ObjectNode node = { 0 };
++    node.obj = npc;
++    combat_whos_turn_node = &node;
++    combat_turn_based_active = true;
++    CHECK(combat_turn_based_critter_skip(&node));
++    CHECK_INT(run->cur_stack_data->params[AGDATA_SCRATCH_VAL5].data, 3);
++    combat_turn_based_active = false;
++    combat_whos_turn_node = NULL;
++    *run = saved;
++    anim_run_info_high_water = high;
++    obj_harness_destroy(npc);
++}
++
+ void test_imports_suite(void)
+ {
++    RUN(a_self_spell_of_an_item_stacks_with_the_wearers_own);
++    RUN(a_blinded_witness_listens_for_the_victim_on_either_side);
++    RUN(wait_orders_schedule_the_right_follower_unless_charisma_is_extraordinary);
++    RUN(stun_counts_down_as_the_turn_is_skipped);
+     RUN(a_drop_that_fails_costs_nothing);
+     RUN(a_shop_opens_though_its_gold_can_not_move);
+     RUN(a_queued_conversation_stops_when_the_speaker_is_attacked);

@@ -1,0 +1,173 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:15 -0500
+Subject: [PATCH] Keep missing light art from crashing a load
+
+A missing picture in the mines could leave a light using an
+uninitialized palette. Leave the light untinted and skip palette
+work when either side is missing. Also supply one frame at one frame
+per second for callers that divide by the rate even on failure.
+
+Reported and investigated by Dergash:
+https://github.com/alexbatalov/arcanum-ce/issues/172
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/120c140f
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+
+diff --git a/first_party/tig/src/art.c b/first_party/tig/src/art.c
+index 9896ca77b516affc0fc35c30dbd9c43beb8ad156..2285e82f965d07a470dd776ae463592bf164ac21 100644
+--- a/first_party/tig/src/art.c
++++ b/first_party/tig/src/art.c
+@@ -1429,6 +1429,10 @@ int tig_art_anim_data(tig_art_id_t art_id, TigArtAnimData* data)
+ 
+     cache_entry_index = tig_art_cache_entry_index_get(art_id);
+     if (cache_entry_index == -1) {
++        // Callers use palettes and divide by fps even on a miss.
++        memset(data, 0, sizeof(*data));
++        data->fps = 1;
++        data->num_frames = 1;
+         return TIG_ERR_GENERIC;
+     }
+ 
+diff --git a/first_party/tig/src/palette.c b/first_party/tig/src/palette.c
+index 7b5464b916c3a5f89533e9900fbe6a1b8072367c..ff0b71ca40a80f9ffd5e70d4a3b211311f81d110 100755
+--- a/first_party/tig/src/palette.c
++++ b/first_party/tig/src/palette.c
+@@ -103,7 +103,8 @@ void tig_palette_modify(const TigPaletteModifyInfo* modify_info)
+ {
+     int index;
+ 
+-    if (modify_info->flags == 0) {
++    // Missing art can leave either palette unavailable.
++    if (modify_info->flags == 0 || modify_info->src_palette == NULL || modify_info->dst_palette == NULL) {
+         return;
+     }
+ 
+diff --git a/src/game/light.c b/src/game/light.c
+index 8185ed99337bb9478826c4af6d4a34a8c44a934b..93d2a5f16f60bffa9be7819590309d6b77923ef7 100644
+--- a/src/game/light.c
++++ b/src/game/light.c
+@@ -2235,14 +2235,15 @@ void light_palette_update(Light* light)
+     }
+ 
+     light->tint_color = tig_color_make(light->r, light->g, light->b);
+-    if (light->tint_color == tig_color_make(255, 255, 255)) {
++    // Without the light's art there's no palette to tint.
++    if (light->tint_color == tig_color_make(255, 255, 255)
++        || tig_art_anim_data(light->art_id, &art_anim_data) != TIG_OK) {
+         light_palette_destroy(light);
+     } else {
+         if (light->palette == NULL) {
+             light->palette = tig_palette_create();
+         }
+ 
+-        tig_art_anim_data(light->art_id, &art_anim_data);
+         palette_modify_info.flags = TIG_PALETTE_MODIFY_TINT;
+         palette_modify_info.tint_color = light->tint_color;
+         palette_modify_info.src_palette = art_anim_data.palette1;
+diff --git a/tests/test_palette.c b/tests/test_palette.c
+index 3ddbe5ed59b8ccb99edb0157173589a194b16231..e4f58c4c4025de7d5d75b399e8fbc0e05242210e 100644
+--- a/tests/test_palette.c
++++ b/tests/test_palette.c
+@@ -20,6 +20,13 @@
+ 
+ #include <string.h>
+ 
++#ifndef _WIN32
++#include <sys/wait.h>
++#include <unistd.h>
++#endif
++
++#include "game/light.h"
++#include "tig/art.h"
+ #include "tig/color.h"
+ #include "tig/palette.h"
+ 
+@@ -266,6 +273,72 @@ TEST(system_memory_size_accounts_for_the_back_pointer)
+         (long long)(sizeof(TigPalette) + sizeof(void*)));
+ }
+ 
++TEST(a_light_loads_without_tint_when_its_art_is_missing)
++{
++    const char* path = "./missing_light.bin";
++    Light source = { 0 };
++    Light* loaded = NULL;
++    TigFile* file = tig_file_fopen(path, "wb");
++
++    source.r = 200;
++    CHECK(file != NULL);
++    if (file == NULL) {
++        return;
++    }
++    CHECK(light_write(file, &source));
++    tig_file_fclose(file);
++
++    file = tig_file_fopen(path, "rb");
++    CHECK(file != NULL);
++    if (file != NULL) {
++        CHECK(light_read(file, &loaded));
++        if (loaded != NULL) {
++            CHECK(loaded->palette == NULL);
++            light_deallocate(loaded);
++        }
++        tig_file_fclose(file);
++    }
++    remove(path);
++}
++
++TEST(missing_art_has_no_palette_and_safe_frame_defaults)
++{
++    TigArtAnimData data;
++
++    memset(&data, 0xAB, sizeof(data));
++    CHECK(tig_art_anim_data(0, &data) != TIG_OK);
++    CHECK(data.palette1 == NULL);
++    CHECK(data.palette2 == NULL);
++    CHECK_INT(data.num_frames, 1);
++    CHECK_INT(data.fps, 1);
++}
++
++#ifndef _WIN32
++TEST(missing_palettes_leave_the_destination_alone)
++{
++    // Isolate the old null memcpy so the other cases can still run.
++    fflush(NULL);
++    pid_t child = fork();
++    if (child == 0) {
++        TigPaletteModifyInfo info = { 0 };
++        TigPalette dest = { 0 };
++
++        dest.colors[0] = 123;
++        info.flags = TIG_PALETTE_MODIFY_TINT;
++        info.dst_palette = &dest;
++        tig_palette_modify(&info);
++        info.src_palette = &dest;
++        info.dst_palette = NULL;
++        tig_palette_modify(&info);
++        _exit(dest.colors[0] == 123 ? 0 : 1);
++    }
++
++    int status;
++    CHECK(child > 0 && waitpid(child, &status, 0) == child
++        && WIFEXITED(status) && WEXITSTATUS(status) == 0);
++}
++#endif
++
+ void test_palette_suite(void)
+ {
+     // Mirrors what `tig_init` does, in the same order: the colour masks feed
+@@ -274,6 +347,11 @@ void test_palette_suite(void)
+     tig_color_set_rgba_settings(R_MASK, G_MASK, B_MASK, A_MASK);
+     tig_palette_init(NULL);
+ 
++    RUN(missing_art_has_no_palette_and_safe_frame_defaults);
++    RUN(a_light_loads_without_tint_when_its_art_is_missing);
++#ifndef _WIN32
++    RUN(missing_palettes_leave_the_destination_alone);
++#endif
+     RUN(fill_sets_every_entry);
+     RUN(copy_duplicates_every_entry);
+     RUN(create_and_destroy_recycle_without_corrupting_the_free_list);

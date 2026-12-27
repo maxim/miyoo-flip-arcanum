@@ -1,0 +1,91 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/written_ui.c b/src/ui/written_ui.c
+index 31fce2aac6c374ddc21a097896169a2f31fc03a5..87b55cf72faf17e00dc51316590c4fa6c90a158d 100755
+--- a/src/ui/written_ui.c
++++ b/src/ui/written_ui.c
+@@ -1288,3 +1288,82 @@ void written_ui_newspaper_headline(int num, char* str)
+         pch++;
+     }
+ }
++
++// Flip: whether there's something to read, not just a picture.
++bool written_ui_has_text(void)
++{
++    return written_ui_created && written_ui_type != WRITTEN_TYPE_IMAGE;
++}
++
++WrittenType written_ui_type_get(void)
++{
++    return written_ui_type;
++}
++
++int written_ui_num_get(void)
++{
++    return written_ui_num;
++}
++
++// The newspaper's own name.
++const char* written_ui_newspaper_name(void)
++{
++    MesFileEntry mes_file_entry;
++
++    mes_file_entry.num = written_ui_is_vendigroth_times ? 4 : 1;
++    mes_get_msg(written_ui_mes_files[WRITTEN_MES_NEWSPAPER], &mes_file_entry);
++    return mes_file_entry.str;
++}
++
++// Flip: the paragraphs of what's open, from 0 on, for the reader in
++// flip/reading.c. False after the last one.
++bool written_ui_paragraph(int index, const char** text, bool* centered)
++{
++    MesFileEntry mes_file_entry;
++    int font_num;
++    int is_centered;
++    char* str;
++
++    if (written_ui_type == WRITTEN_TYPE_NOTE || written_ui_type == WRITTEN_TYPE_TELEGRAM) {
++        *text = written_ui_text;
++        *centered = false;
++        return index == 0;
++    }
++
++    mes_file_entry.num = written_ui_num + index;
++    if (index >= TEN || !mes_search(written_ui_mes_file, &mes_file_entry)) {
++        return false;
++    }
++
++    written_ui_parse(mes_file_entry.str, &font_num, &is_centered, &str);
++    *text = str;
++    *centered = is_centered;
++    return true;
++}
++
++// Flip: the small articles that fill up a newspaper. They're always the same
++// ones for the same paper.
++bool written_ui_filler_article(int index, const char** text)
++{
++    MesFileEntry mes_file_entry;
++    int font_num;
++    int centered;
++    char* str;
++
++    if (index >= written_ui_num_filler_newspaper_articles) {
++        return false;
++    }
++
++    mes_file_entry.num = written_ui_num / TEN;
++    if (mes_file_entry.num >= written_ui_num_filler_newspaper_articles) {
++        mes_file_entry.num = 0;
++    }
++    mes_file_entry.num = (mes_file_entry.num + index) % written_ui_num_filler_newspaper_articles + FIRST_FILLER_ARTICLE;
++    if (!mes_search(written_ui_mes_files[WRITTEN_MES_NEWSPAPER], &mes_file_entry)) {
++        return false;
++    }
++
++    written_ui_parse(mes_file_entry.str, &font_num, &centered, &str);
++    *text = str;
++    return true;
++}

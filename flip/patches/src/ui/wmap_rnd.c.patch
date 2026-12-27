@@ -1,0 +1,29 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/wmap_rnd.c b/src/ui/wmap_rnd.c
+index 8f656b2d55ae6c0edd3e91d120eaf7e334d7c15b..6c01a0235ca3062ef8cc33b4d0812a87a8a1c1e1 100644
+--- a/src/ui/wmap_rnd.c
++++ b/src/ui/wmap_rnd.c
+@@ -148,6 +148,10 @@ static int wmap_rnd_spawn_distance = WMAP_RND_STOCK_DISTANCE;
+ // For the replay: -1 asks the player; 0 avoids and 1 engages without asking.
+ static int wmap_rnd_awareness_answer = -1;
+ 
++// Flip: cancelling this particular question would choose to fight.
++static bool asking;
++bool wmap_rnd_asking(void) { return asking; }
++
+ /**
+  * String tokens used to match power tier names when parsing the power chart
+  * from `WMap_Rnd.mes`.
+@@ -1665,7 +1669,9 @@ static bool wmap_rnd_awareness(WmapRndEncounterTableEntry* entry)
+         modal_info.y = 232;
+         modal_info.redraw = gamelib_redraw;
+         hrp_center(&(modal_info.x), &(modal_info.y));
++        asking = true; // Flip: whether travelling or resting.
+         tig_window_modal_dialog(&modal_info, &choice);
++        asking = false;
+         avoid = choice == TIG_WINDOW_MODAL_DIALOG_CHOICE_OK;
+     }
+ 

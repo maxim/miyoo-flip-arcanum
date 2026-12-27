@@ -1,0 +1,25 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/script.h b/src/game/script.h
+index 152e9ddf80b9e6f00d7687744ad0c8df15d26bd3..8e0759cfd26973290dd6be2c2645881f0b273e67 100755
+--- a/src/game/script.h
++++ b/src/game/script.h
+@@ -393,6 +393,16 @@ bool script_file_load_code(TigFile* stream, ScriptFile* script_file);
+ bool script_flags(Script* scr, ScriptFlags* flags_ptr);
+ void script_play_explosion_fx(int64_t obj);
+ 
++// Flip: for story.c. What a script does with a thing it names by its number.
++typedef enum ScriptItemUse {
++    SCRIPT_ITEM_ASKED,
++    SCRIPT_ITEM_MOVES,
++    SCRIPT_ITEM_DESTROYED,
++} ScriptItemUse;
++
++typedef void(ScriptItemFunc)(int name, ScriptItemUse use);
++void script_visit_items(const char* path, ScriptItemFunc* visit);
++
+ static inline bool sfo_is_any(uint8_t type)
+ {
+     return type == SFO_ANY_FOLLOWER

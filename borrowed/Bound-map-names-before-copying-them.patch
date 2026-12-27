@@ -1,0 +1,152 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:20 -0500
+Subject: [PATCH] Bound map names before copying them
+
+A long map name could overwrite the following field before the
+length check ran. Validate the size before copying. This adapts
+alexbatalov/arcanum-ce pull request #148 with a local parser that
+rejects oversized fields instead of changing the TIG API.
+
+Adapted under the Sustainable Use License 1.0:
+annechay
+https://github.com/Corrosion667/arcanum-ce/commit/4e086aa4
+
+Co-authored-by: annechay <annechay@avito.ru>
+
+diff --git a/src/game/map.c b/src/game/map.c
+index 20ccba01de0a1ac370db1943ba71a436bae29586..d59a7464f2f5858ac2e27c821d3b7f551654db90 100755
+--- a/src/game/map.c
++++ b/src/game/map.c
+@@ -1872,7 +1872,9 @@ void map_load_extension(const char* base_path)
+         str = tmp;
+ 
+         tig_str_parse_set_separator(':');
+-        tig_str_parse_str_value(&str, key);
++        if (!map_parse_field(&str, ':', NULL, key, sizeof(key)) || str == NULL) {
++            continue;
++        }
+ 
+         if (tig_strcasecmp(key, "LightScheme") == 0) {
+             tig_str_parse_value(&str, &light_scheme);
+@@ -2291,6 +2293,30 @@ void map_gender_check(void)
+     }
+ }
+ 
++// TIG's old string parser copies before the caller can
++// check the length. Refuse oversized map names rather than aliasing paths.
++bool map_parse_field(char** cursor, char separator, const char* prefix, char* out, size_t capacity)
++{
++    const char* start = *cursor;
++    if (capacity == 0) return false;
++    out[0] = '\0';
++    if (start == NULL) return false;
++    while (SDL_isspace((unsigned char)*start)) start++;
++    if (prefix != NULL) {
++        size_t len = strlen(prefix);
++        if (strncmp(start, prefix, len) != 0) return false;
++        start += len;
++        while (SDL_isspace((unsigned char)*start)) start++;
++    }
++    char* end = strchr(start, separator);
++    size_t length = end ? (size_t)(end - start) : strlen(start);
++    *cursor = end ? end + 1 : NULL;
++    if (length >= capacity) return false;
++    memcpy(out, start, length);
++    out[length] = '\0';
++    return true;
++}
++
+ // 0x4125C0
+ bool map_list_info_load(void)
+ {
+@@ -2305,12 +2331,9 @@ bool map_list_info_load(void)
+     mes_file_entry.num = 5000;
+     while (mes_search(map_list_mes_file, &mes_file_entry)) {
+         char* str = mes_file_entry.str;
+-        tig_str_parse_str_value(&str, map_list_info[map_list_info_count].name);
+-
+-        // NOTE: This check is silly. When string it long enough it will easly
+-        // overrun `MAP_NAME_LENGTH` and crash before this check
+-        if (strlen(map_list_info[map_list_info_count].name) >= MAP_NAME_LENGTH) {
+-            tig_debug_println("ERROR: Map name is too long");
++        if (!map_parse_field(&str, ',', NULL, map_list_info[map_list_info_count].name, MAP_NAME_LENGTH)
++            || str == NULL || strchr(str, ',') == NULL) {
++            tig_debug_println("ERROR: Invalid map list entry");
+             mes_unload(map_list_mes_file);
+             return false;
+         }
+diff --git a/src/game/map.h b/src/game/map.h
+index 1ab1e0961a6ba3fa3801f796837ee4cea877e1f4..03b7e9b7b48deb9543de319fde7498409e44abce 100755
+--- a/src/game/map.h
++++ b/src/game/map.h
+@@ -42,6 +42,7 @@ bool map_preprocess_mobile(const char* name);
+ void map_clear_objects(void);
+ void map_enable_gender_check(void);
+ void map_gender_check(void);
++bool map_parse_field(char** cursor, char separator, const char* prefix, char* out, size_t capacity);
+ bool map_list_info_load(void);
+ int map_list_info_find(const char* name);
+ bool map_list_info_set(int index, const char* name, int64_t x, int64_t y, bool is_start_map, int worldmap, int area);
+diff --git a/src/ui/wmap_ui.c b/src/ui/wmap_ui.c
+index 1d301ad1685a10cf81d3cdffc904b47f8407485e..29ad30d38c2a28bf1197d09e123942ce8747830a 100644
+--- a/src/ui/wmap_ui.c
++++ b/src/ui/wmap_ui.c
+@@ -1384,7 +1384,8 @@ bool wmap_load_worldmap_info(void)
+             }
+         }
+ 
+-        tig_str_parse_str_value(&str, wmap_ui_mode_info[WMAP_UI_MODE_WORLD].field_68);
++        // Bound both map art names.
++        map_parse_field(&str, ',', NULL, wmap_ui_mode_info[WMAP_UI_MODE_WORLD].field_68, sizeof(wmap_ui_mode_info[WMAP_UI_MODE_WORLD].field_68));
+ 
+         if (!wmTileArtLock(0)) {
+             tig_debug_printf("wmap_load_worldmap_info: ERROR: wmTileArtLockMode failed!\n");
+@@ -1398,7 +1399,7 @@ bool wmap_load_worldmap_info(void)
+         wmTileArtUnlock(0);
+         wmTileArtUnload(0);
+ 
+-        tig_str_parse_named_str_value(&str, "ZoomedName:", wmap_ui_mode_info[WMAP_UI_MODE_WORLD].str);
++        map_parse_field(&str, ',', "ZoomedName:", wmap_ui_mode_info[WMAP_UI_MODE_WORLD].str, sizeof(wmap_ui_mode_info[WMAP_UI_MODE_WORLD].str));
+ 
+         wmap_ui_map_keyed_to = 0;
+         if (tig_str_parse_named_value(&str, "MapKeyedTo:", &map_keyed_to)) {
+diff --git a/tests/test_str_parse.c b/tests/test_str_parse.c
+index cdf80f4b623642b24c988b38033a69384f9c81ed..b677f0a2cb7c96276aa9af6060e23bdce6e28632 100644
+--- a/tests/test_str_parse.c
++++ b/tests/test_str_parse.c
+@@ -21,6 +21,7 @@
+ #include <string.h>
+ 
+ #include "tig/str_parse.h"
++#include "game/map.h"
+ 
+ #include "test_harness.h"
+ 
+@@ -280,8 +281,26 @@ TEST(flag_list_tolerates_a_separator_ending_the_field)
+     CHECK_INT((int)value, 0x2);
+ }
+ 
++TEST(map_names_cannot_overwrite_the_following_field)
++{
++    char buffer[32] = ".....KEEP";
++    char plain[] = "abcdefgh,42";
++    char named[] = "ZoomedName: abcdefgh,42";
++    char* p = plain;
++    tig_str_parse_set_separator(',');
++    CHECK(!map_parse_field(&p, ',', NULL, buffer, 5));
++    CHECK_STR(buffer + 5, "KEEP");
++    CHECK_STR(p, "42");
++    strcpy(buffer, ".....KEEP");
++    p = named;
++    CHECK(!map_parse_field(&p, ',', "ZoomedName:", buffer, 5));
++    CHECK_STR(buffer + 5, "KEEP");
++    CHECK_STR(p, "42");
++}
++
+ void test_str_parse_suite(void)
+ {
++    RUN(map_names_cannot_overwrite_the_following_field);
+     RUN(parse_value_reads_a_plain_number);
+     RUN(parse_value_stops_at_the_separator_and_advances);
+     RUN(parse_value_skips_leading_whitespace);

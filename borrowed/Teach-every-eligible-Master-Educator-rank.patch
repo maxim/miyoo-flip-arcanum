@@ -1,0 +1,266 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:18 -0500
+Subject: [PATCH] Teach every eligible Master Educator rank
+
+A follower several ranks behind could get no lessons. Technical
+skills stopped short of Master. Step through the missing ranks for
+both skill types. Use the existing add-on switch and leave the skill
+point requirements in place. Ordinary Educator still stops one rank
+short.
+
+Reported by Sand and documented by Dergash:
+https://github.com/Dergash/arcanum-uap-hotfixes/issues/20
+
+The licensed engine at 9e370473 includes the earlier patch below.
+
+Adapted under the Sustainable Use License 1.0:
+Christophe Domergue
+https://github.com/adraenor/arcanum-modern/commit/f14408c4
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/9e370473
+
+Co-authored-by: Christophe Domergue <domergue.christophe@gmail.com>
+
+diff --git a/src/game/background.c b/src/game/background.c
+index 3eb8ce8277cd3f8ec5015b260749cc5a68a26abb..c6650604b336a38f8aa0424a5fd9d3131f787480 100644
+--- a/src/game/background.c
++++ b/src/game/background.c
+@@ -384,40 +384,13 @@ void background_generate_inventory(int64_t obj)
+ 
+ int background_educate_levels(int educator, int follower, bool uap, int* levels, int max)
+ {
++    // A trainee more than one rank behind got no lessons.
++    int last = uap ? educator : educator - 1;
+     int count = 0;
+-    int training;
+ 
+-    if (!uap) {
+-        // The original (0x4C29AE-0x4C29E6): only above Apprentice, from one
+-        // above the follower's training up to one below the educator's.
+-        if (educator <= TRAINING_APPRENTICE) {
+-            return 0;
+-        }
+-        for (training = follower + 1; training < educator && count < max; training++) {
+-            levels[count++] = training;
+-        }
+-        return count;
++    for (int training = follower + 1; training <= last && count < max; training++) {
++        levels[count++] = training;
+     }
+-
+-    // UAP (0x4C29B1, 0x4C29CD, 0x4C29D0, 0x4C29E6): MasterEducator, ported as
+-    // the patch has it. From Apprentice up; the follower's own training is set
+-    // first, unchanged, and the loop repeats only while the next level equals
+-    // the educator's, so a follower exactly one below is raised to equal the
+-    // educator and one further below gains nothing. The patched instructions:
+-    // `jle` -> `jl`, `inc` -> `nop`, `jge` -> `je`, `jl` -> `je`.
+-    if (educator < TRAINING_APPRENTICE) {
+-        return 0;
+-    }
+-    training = follower;
+-    if (training == educator) {
+-        return 0;
+-    }
+-    do {
+-        if (count < max) {
+-            levels[count++] = training;
+-        }
+-        training++;
+-    } while (training == educator);
+     return count;
+ }
+ 
+@@ -435,56 +408,38 @@ void background_educate_followers(int64_t obj)
+     int skill;
+     int educator_training;
+     int follower_training;
++    bool master_educator = feature_enabled(FEATURE_UAP_MASTER_EDUCATOR);
+ 
+-    // Validate that the object is a PC with the "Educator" background. CE
+-    // (`uap master educator`; release 1, R1): UAP's optional MasterEducator
+-    // add-on drops the background test (0x4C2982) - "educator background
+-    // effect always on" - and changes the basic-skill pass below; the
+-    // tech-skill pass it leaves as it is.
+     if (obj_field_int32_get(obj, OBJ_F_TYPE) != OBJ_TYPE_PC
+-        || (background_get(obj) != BACKGROUND_EDUCATOR
+-            && !feature_enabled(FEATURE_UAP_MASTER_EDUCATOR))) {
++        || (!master_educator && background_get(obj) != BACKGROUND_EDUCATOR)) {
+         return;
+     }
+ 
+     object_list_followers(obj, &followers);
+ 
+-    // Update basic skills for all followers.
+     for (skill = 0; skill < BASIC_SKILL_COUNT; skill++) {
+         educator_training = basic_skill_training_get(obj, skill);
+-        node = followers.head;
+-        while (node != NULL) {
+-            // Increment follower training up to the educator's level.
+-            int levels[TRAINING_COUNT + 1];
+-            int count;
+-            int index;
+-
++        for (node = followers.head; node != NULL; node = node->next) {
++            int levels[TRAINING_COUNT];
+             follower_training = basic_skill_training_get(node->obj, skill);
+-            count = background_educate_levels(educator_training,
+-                follower_training,
+-                feature_enabled(FEATURE_UAP_MASTER_EDUCATOR),
+-                levels,
+-                TRAINING_COUNT + 1);
+-            for (index = 0; index < count; index++) {
++            int count = background_educate_levels(educator_training, follower_training,
++                master_educator, levels, TRAINING_COUNT);
++            for (int index = 0; index < count; index++) {
+                 basic_skill_training_set(node->obj, skill, levels[index]);
+             }
+-            node = node->next;
+         }
+     }
+ 
+-    // Update tech skills for all followers.
++    // With Master Educator, technical skills can reach Master too.
+     for (skill = 0; skill < TECH_SKILL_COUNT; skill++) {
+         educator_training = tech_skill_training_get(obj, skill);
+-        if (educator_training > TRAINING_APPRENTICE) {
+-            node = followers.head;
+-            while (node != NULL) {
+-                // Increment follower training up to the educator's level.
+-                follower_training = tech_skill_training_get(node->obj, skill) + 1;
+-                while (follower_training < educator_training) {
+-                    tech_skill_training_set(node->obj, skill, follower_training);
+-                    follower_training++;
+-                }
+-                node = node->next;
++        for (node = followers.head; node != NULL; node = node->next) {
++            int levels[TRAINING_COUNT];
++            follower_training = tech_skill_training_get(node->obj, skill);
++            int count = background_educate_levels(educator_training, follower_training,
++                master_educator, levels, TRAINING_COUNT);
++            for (int index = 0; index < count; index++) {
++                tech_skill_training_set(node->obj, skill, levels[index]);
+             }
+         }
+     }
+diff --git a/src/game/background.h b/src/game/background.h
+index 5f8b7fdb313859b1ccbf42ac8c9a529c4770496f..1db8d61b7491e6bf7f6bcd324970acab21a9d556 100755
+--- a/src/game/background.h
++++ b/src/game/background.h
+@@ -35,7 +35,7 @@ int background_text_get(int64_t obj);
+ void background_generate_inventory(int64_t obj);
+ void background_educate_followers(int64_t obj);
+ 
+-// Pure: the training levels the Educator's pass sets on one follower's basic
++// Pure: the training levels the Educator's pass sets on one follower's chosen
+ // skill, in order, written to `levels` (at most `max`); returns the count. The
+ // trainer has `educator` training and the follower `follower`. `uap` is UAP's
+ // MasterEducator rule (`uap master educator`); otherwise the original's: from
+diff --git a/tests/test_compare_fixes.c b/tests/test_compare_fixes.c
+index 6b3a815d0cf1475d418c8f93ca42a5c0bab708a3..2bdf88dfdcf50c3e423e41bfe586c324caf9d192 100644
+--- a/tests/test_compare_fixes.c
++++ b/tests/test_compare_fixes.c
+@@ -51,6 +51,8 @@
+ //   which in CE only log. QA1 phase 3.
+ 
+ #include <string.h>
++#include "game/feature.h"
++#include "game/background.h"
+ #include <limits.h>
+ #include "game/object_node.h"
+ #include "game/timeevent.h"
+@@ -974,8 +976,38 @@ TEST(age_is_derived_once_even_after_writing_the_base_back_and_reloading)
+     obj_harness_destroy(pc);
+ }
+ 
++TEST(master_educator_teaches_basic_and_tech_skills_through_master)
++{
++    int64_t pc = obj_harness_create_proto(OBJ_TYPE_PC);
++    int64_t pupil = obj_harness_create_proto(OBJ_TYPE_NPC);
++    settings_init(&settings, "unused");
++    feature_init();
++    settings_set_value(&settings, feature_key(FEATURE_UAP_MASTER_EDUCATOR), 1);
++    obj_arrayfield_obj_set(pc, OBJ_F_CRITTER_FOLLOWER_IDX, 0, pupil);
++
++    // The pupil has the skill points; only the hero has training.
++    stat_base_set(pupil, STAT_DEXTERITY, 20);
++    stat_base_set(pupil, STAT_PERCEPTION, 20);
++    obj_arrayfield_int32_set(pupil, OBJ_F_CRITTER_BASIC_SKILL_IDX, BASIC_SKILL_MELEE, 20);
++    obj_arrayfield_int32_set(pupil, OBJ_F_CRITTER_TECH_SKILL_IDX, TECH_SKILL_FIREARMS, 20);
++    int trained = 20 | (TRAINING_MASTER << 6);
++    obj_arrayfield_int32_set(pc, OBJ_F_CRITTER_BASIC_SKILL_IDX, BASIC_SKILL_MELEE, trained);
++    obj_arrayfield_int32_set(pc, OBJ_F_CRITTER_TECH_SKILL_IDX, TECH_SKILL_FIREARMS, trained);
++    background_educate_followers(pc);
++
++    CHECK_INT(basic_skill_training_get(pupil, BASIC_SKILL_MELEE), TRAINING_MASTER);
++    CHECK_INT(tech_skill_training_get(pupil, TECH_SKILL_FIREARMS), TRAINING_MASTER);
++    CHECK_INT(tech_skill_training_get(pupil, TECH_SKILL_REPAIR), TRAINING_NONE);
++
++    settings_set_value(&settings, feature_key(FEATURE_UAP_MASTER_EDUCATOR), 0);
++    settings_exit(&settings);
++    obj_harness_destroy(pupil);
++    obj_harness_destroy(pc);
++}
++
+ void test_compare_fixes_suite(void)
+ {
++    RUN(master_educator_teaches_basic_and_tech_skills_through_master);
+     RUN(age_is_derived_once_even_after_writing_the_base_back_and_reloading);
+     RUN(a_large_ammo_stack_is_weighed_before_narrowing);
+     RUN(a_sleeping_wanderer_gets_up_near_the_day_standpoint);
+diff --git a/tests/test_uap_addons.c b/tests/test_uap_addons.c
+index df33bf0a042cca1d0bba099b3b64d2f019511d84..e0c7db202d556048310d5da3c42d78f7735833cf 100644
+--- a/tests/test_uap_addons.c
++++ b/tests/test_uap_addons.c
+@@ -1,7 +1,4 @@
+-// UAP's four optional engine add-ons (release 1, R1, 2026-10-13): the one
+-// with a rule worth pinning, Master Educator's follower training, pure. The
+-// cases are a step-by-step trace of the original's and the patched exe's
+-// basic-skill loop in `background_educate_followers` (0x4C29AE-0x4C29E6).
++// The original Educator and the corrected Master Educator rule.
+ // The other three - the level cap, no XP per hit, no combat music - are each
+ // a switch at one or two sites, exercised in scripted runs.
+ 
+@@ -32,32 +29,25 @@ TEST(the_original_trains_followers_to_one_below_the_educator)
+     CHECK_INT(levels_of(TRAINING_MASTER, TRAINING_MASTER, false, levels), 0);
+ }
+ 
+-TEST(uap_master_educator_raises_only_a_follower_one_below_to_equal)
++TEST(uap_master_educator_teaches_each_missing_level)
+ {
+     int levels[TRAINING_COUNT + 1];
+ 
+-    // One below: its own level is set again, then the educator's.
+-    CHECK_INT(levels_of(TRAINING_MASTER, TRAINING_EXPERT, true, levels), 2);
+-    CHECK_INT(levels[0], TRAINING_EXPERT);
+-    CHECK_INT(levels[1], TRAINING_MASTER);
+-    // An Apprentice educator now teaches an untrained follower.
+-    CHECK_INT(levels_of(TRAINING_APPRENTICE, TRAINING_NONE, true, levels), 2);
+-    CHECK_INT(levels[1], TRAINING_APPRENTICE);
+-    // Two or more below: the follower's own level, set again, and no more.
+-    CHECK_INT(levels_of(TRAINING_MASTER, TRAINING_NONE, true, levels), 1);
+-    CHECK_INT(levels[0], TRAINING_NONE);
+-    CHECK_INT(levels_of(TRAINING_MASTER, TRAINING_APPRENTICE, true, levels), 1);
++    CHECK_INT(levels_of(TRAINING_MASTER, TRAINING_EXPERT, true, levels), 1);
++    CHECK_INT(levels[0], TRAINING_MASTER);
++    CHECK_INT(levels_of(TRAINING_APPRENTICE, TRAINING_NONE, true, levels), 1);
+     CHECK_INT(levels[0], TRAINING_APPRENTICE);
+-    // Equal: nothing. Untrained educator: nothing.
++    CHECK_INT(levels_of(TRAINING_MASTER, TRAINING_NONE, true, levels), 3);
++    CHECK_INT(levels[0], TRAINING_APPRENTICE);
++    CHECK_INT(levels[1], TRAINING_EXPERT);
++    CHECK_INT(levels[2], TRAINING_MASTER);
+     CHECK_INT(levels_of(TRAINING_EXPERT, TRAINING_EXPERT, true, levels), 0);
+     CHECK_INT(levels_of(TRAINING_NONE, TRAINING_NONE, true, levels), 0);
+-    // A follower above the educator: its own level, unchanged.
+-    CHECK_INT(levels_of(TRAINING_APPRENTICE, TRAINING_MASTER, true, levels), 1);
+-    CHECK_INT(levels[0], TRAINING_MASTER);
++    CHECK_INT(levels_of(TRAINING_APPRENTICE, TRAINING_MASTER, true, levels), 0);
+ }
+ 
+ void test_uap_addons_suite(void)
+ {
+     RUN(the_original_trains_followers_to_one_below_the_educator);
+-    RUN(uap_master_educator_raises_only_a_follower_one_below_to_equal);
++    RUN(uap_master_educator_teaches_each_missing_level);
+ }

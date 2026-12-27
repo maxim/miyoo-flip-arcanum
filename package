@@ -1,0 +1,64 @@
+#!/bin/bash
+# Put your own Arcanum and the engine from ./build together, in card/, ready to
+# copy onto the card of a Miyoo Flip with spruceOS.
+#   ./package GAME UAP [FOLDER]
+#
+#   GAME    GOG's offline installer, setup_arcanum_*.exe, or the folder where
+#           Arcanum from GOG or Steam is installed
+#   UAP     the Unofficial Arcanum Patch, UAP2.0.2.exe
+#   FOLDER  a new folder to use instead of card/
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+
+fail() { echo "$*" >&2; exit 1; }
+absolute() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
+
+[ $# = 2 ] || [ $# = 3 ] || { sed -n '2,/^set/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 1; }
+game=$1 uap=$2 card=${3:-$here/card}
+
+[ -e "$game" ] || fail "There's no $game"
+[ -f "$uap" ] || fail "There's no $uap. Get UAP2.0.2.exe from https://terra-arcanum.com/drog/uap.html"
+[ -x "$here/out/arcanum" ] || fail "There's no engine yet. Run ./build first."
+[ ! -e "$card" ] || fail "$card is already there. Move it away or delete it, then try again."
+
+docker info > /dev/null 2>&1 || fail "Docker isn't running. Start it and try again."
+image=arcanum-flip-build:$(git hash-object "$here/Dockerfile" | cut -c1-12)
+docker image inspect "$image" > /dev/null 2>&1 || fail "The image to build in is missing. Run ./build first."
+
+# These two come from their authors, at exactly these versions. The mods for the
+# engine are only in its releases, not in its source.
+source "$here/upstream.env"
+downloads=$here/downloads
+mkdir -p "$downloads"
+
+get() { # ADDRESS SHA-256 FILE
+  [ ! -f "$downloads/$3" ] || return 0
+  echo "Downloading $3"
+  docker run --rm --platform linux/arm64 --user "$(id -u):$(id -g)" -v "$downloads:/downloads" "$image" \
+    sh -c 'download "$1" "$2" "/downloads/$3.part" && mv "/downloads/$3.part" "/downloads/$3"' - "$@" ||
+    fail "$3 didn't arrive as expected. Try again later."
+}
+get https://github.com/Dergash/arcanum-uap-hotfixes/releases/download/1.2.1/uap-hotfixes-ce.zip \
+  6b0f8a86c2c690c92e5c3419a59552cdedcd9b92b70ae967edc6c3d9d1921d32 uap-hotfixes-ce-1.2.1.zip
+get "https://raw.githubusercontent.com/zsogg/arcanum-ce.combat/$commit/arcanum-ce-r6-beta-linux-x64.tar.gz" \
+  aa9fb3b9c068f18cb18a9a6469b3ef79b56a609c108978e4efc074c504c68308 arcanum-ce-r6-beta-linux-x64.tar.gz
+
+# An installer can come in several parts, so the container sees its whole folder.
+game=$(absolute "$game") uap=$(absolute "$uap")
+if [ -d "$game" ]; then game_folder=$game installer=''; else game_folder=$(dirname "$game") installer=$(basename "$game"); fi
+
+# Everything's made beside it first, so card/ is only there once it's complete.
+mkdir -p "$(dirname "$card")"
+card=$(absolute "$card")
+making=$(mktemp -d "$card.making.XXXX")
+trap 'rm -rf "$making"' EXIT
+
+docker run --rm --init --platform linux/arm64 --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$game_folder:/game:ro" -v "$uap:/uap.exe:ro" -v "$downloads:/downloads:ro" \
+  -v "$here:/repo:ro" -v "$making:/card" \
+  "$image" bash /repo/kit/assemble "$installer"
+
+chmod 755 "$making"
+mv "$making" "$card"
+echo "Done: $card"
+echo "README.md says how to copy it onto the card."

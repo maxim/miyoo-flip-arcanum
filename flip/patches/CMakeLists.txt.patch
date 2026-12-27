@@ -1,0 +1,29 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8cb289a63f2c3dff679b0390a5f3ee506c789372..5054c07b1cb4644461d4b2f3a10c63dfd87f9d6b 100755
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -390,6 +390,8 @@ set(SRCS
+     "src/net_compat.h"
+ )
+ 
++include(src/flip/flip.cmake) # Flip: our controls and screens
++
+ # Everything except the entry point lives in a static library, so the unit tests
+ # can link the game the same way the executable does. `src/main.c` is
+ # deliberately not in here: it defines `main`, and nothing outside it references
+@@ -428,7 +430,10 @@ target_sources(arcanum-game PRIVATE
+ if(MSVC)
+     target_compile_options(arcanum-game PRIVATE /W4)
+ else()
+-    target_compile_options(arcanum-game PRIVATE -Wall -Wextra)
++    # Flip: a missing header is an error. Otherwise the compiler guesses that the
++    # function returns an int, and 64-bit handles lose their upper half.
++    target_compile_options(arcanum-game PRIVATE -Wall -Wextra
++        $<$<COMPILE_LANGUAGE:C>:-Werror=implicit-function-declaration>)
+ endif()
+ 
+ target_include_directories(arcanum-game PUBLIC

@@ -1,0 +1,257 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:19 -0500
+Subject: [PATCH] Keep absent followers on the party list
+
+A follower on another map could be lost on load. Dismissing a
+missing familiar could drop the last companion instead. Keep
+unresolved IDs in the list and move the stored references when
+removing an entry. Only expose available actors to callers.
+
+Both fixes share the removal path. The implementation here shifts
+entries by index. See the licensed engine at 9e370473.
+
+Adapted under the Sustainable Use License 1.0:
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/84361bc6
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/276643ea
+cdomergue
+https://github.com/adraenor/arcanum-modern/commit/9e370473
+
+Co-authored-by: cdomergue <8959036+cdomergue@users.noreply.github.com>
+
+diff --git a/src/game/ai.c b/src/game/ai.c
+index 3f8608a597a4b1586c96779818980c1c06e4db07..0eaadeb4b0359ae6133313ad93ea2f00cd973b75 100644
+--- a/src/game/ai.c
++++ b/src/game/ai.c
+@@ -6269,7 +6269,7 @@ void ai_npc_witness_pc_critical(int64_t pc_obj, int type)
+ 
+     rnd = cnt > 1 ? random_between(0, cnt - 1) : 0;
+     follower_obj = obj_arrayfield_handle_get(pc_obj, OBJ_F_CRITTER_FOLLOWER_IDX, rnd);
+-    if (!critter_is_active(follower_obj)) {
++    if (follower_obj == OBJ_HANDLE_NULL || !critter_is_active(follower_obj)) {
+         return;
+     }
+ 
+diff --git a/src/game/critter.c b/src/game/critter.c
+index 08e03a3352f903eba41209b9a07820b76ab98b8f..f5addfa67575161d66ef233173fa45e74b712aa9 100644
+--- a/src/game/critter.c
++++ b/src/game/critter.c
+@@ -1128,17 +1128,9 @@ void critter_disband_internal(int64_t obj)
+             }
+         }
+ 
+-        // If we're not at the end of the array, move subsequent items up.
+-        if (idx < cnt - 1) {
+-            while (idx < cnt - 1) {
+-                follower_obj = obj_arrayfield_handle_get(leader_obj, OBJ_F_CRITTER_FOLLOWER_IDX, idx + 1);
+-                obj_arrayfield_obj_set(leader_obj, OBJ_F_CRITTER_FOLLOWER_IDX, idx, follower_obj);
+-                idx++;
+-            }
+-        }
+-
+-        // Shrink the array.
+-        obj_arrayfield_length_set(leader_obj, OBJ_F_CRITTER_FOLLOWER_IDX, cnt - 1);
++        // Don't remove the
++        // last member for a stale familiar or lose an absent member's ID.
++        obj_follower_remove_at(leader_obj, idx);
+     }
+ 
+     critter_leader_set(obj, OBJ_HANDLE_NULL);
+@@ -1299,7 +1291,8 @@ int critter_num_followers(int64_t obj, bool exclude_forced_followers)
+         all_followers_cnt = cnt;
+         for (index = 0; index < all_followers_cnt; index++) {
+             follower_obj = obj_arrayfield_handle_get(obj, OBJ_F_CRITTER_FOLLOWER_IDX, index);
+-            if ((obj_field_int32_get(follower_obj, OBJ_F_NPC_FLAGS) & ONF_FORCED_FOLLOWER) != 0) {
++            if (follower_obj != OBJ_HANDLE_NULL
++                && (obj_field_int32_get(follower_obj, OBJ_F_NPC_FLAGS) & ONF_FORCED_FOLLOWER) != 0) {
+                 cnt--;
+             }
+         }
+@@ -1327,6 +1320,7 @@ int critter_num_followers_recursive(int64_t critter_obj, bool exclude_forced_fol
+     all_followers_cnt = cnt;
+     for (index = 0; index < all_followers_cnt; index++) {
+         follower_obj = obj_arrayfield_handle_get(critter_obj, OBJ_F_CRITTER_FOLLOWER_IDX, index);
++        if (follower_obj == OBJ_HANDLE_NULL) continue;
+         if (exclude_forced_followers
+             && (obj_field_int32_get(follower_obj, OBJ_F_NPC_FLAGS) & ONF_FORCED_FOLLOWER) != 0) {
+             cnt--;
+diff --git a/src/game/obj.c b/src/game/obj.c
+index b2e9391ae509de6392868bc1f4e9e6fd782045dc..7ae25c9749ffe58588281b254f7092ecd711beff 100755
+--- a/src/game/obj.c
++++ b/src/game/obj.c
+@@ -1973,6 +1973,11 @@ int64_t obj_arrayfield_handle_get(int64_t obj, int fld, int index)
+     obj_arrayfield_fetch(object, fld, index, &oid);
+     obj_unlock(obj);
+ 
++    // A follower on another map
++    // retains its permanent ID. Resolve it when that map returns.
++    if (fld == OBJ_F_CRITTER_FOLLOWER_IDX && oid.type != OID_TYPE_NULL && oid.type != OID_TYPE_HANDLE) {
++        return obj_pool_perm_lookup(oid);
++    }
+     if (oid.type == OID_TYPE_NULL || oid.type != OID_TYPE_HANDLE) {
+         return OBJ_HANDLE_NULL;
+     }
+@@ -2044,6 +2049,21 @@ void obj_arrayfield_obj_set(int64_t obj, int fld, int index, int64_t value)
+     obj_unlock(obj);
+ }
+ 
++// Move the stored references, not just their currently loaded handles.
++void obj_follower_remove_at(int64_t obj, int index)
++{
++    int count = obj_arrayfield_length_get(obj, OBJ_F_CRITTER_FOLLOWER_IDX);
++    if (index < 0 || index >= count) return;
++    Object* object = obj_lock(obj);
++    while (index + 1 < count) {
++        ObjectID id;
++        obj_arrayfield_fetch(object, OBJ_F_CRITTER_FOLLOWER_IDX, index + 1, &id);
++        obj_arrayfield_store(object, OBJ_F_CRITTER_FOLLOWER_IDX, index++, &id);
++    }
++    obj_unlock(obj);
++    obj_arrayfield_length_set(obj, OBJ_F_CRITTER_FOLLOWER_IDX, count - 1);
++}
++
+ // 0x407840
+ void obj_arrayfield_script_get(int64_t obj, int fld, int index, void* value)
+ {
+@@ -4386,6 +4406,17 @@ void object_convert_scalar_ids_to_handles(Object* object)
+     }
+ }
+ 
++static bool convert_follower_id(void* entry, int index)
++{
++    ObjectID id;
++    memcpy(&id, entry, sizeof(id));
++    if (id.type == OID_TYPE_NULL || id.type == OID_TYPE_HANDLE
++        || obj_pool_perm_lookup(id) == OBJ_HANDLE_NULL) {
++        return true;
++    }
++    return convert_id_to_handle(entry, index);
++}
++
+ // 0x40BE70
+ void object_convert_array_ids_to_handles(Object* object)
+ {
+@@ -4400,7 +4431,7 @@ void object_convert_array_ids_to_handles(Object* object)
+             && obj_field_is_changed(object, fld)) {
+             obj_field_array_locate(object, fld, &sa_ptr, &prototype_obj);
+             if (*sa_ptr != NULL) {
+-                if (!sa_enumerate(sa_ptr, convert_id_to_handle)) {
++                if (!sa_enumerate(sa_ptr, fld == OBJ_F_CRITTER_FOLLOWER_IDX ? convert_follower_id : convert_id_to_handle)) {
+                     tig_debug_printf("Can't convert sizeable array of objects to handles (oft_as_count: %d)\n", idx);
+                 }
+             }
+@@ -4418,7 +4449,8 @@ bool convert_handle_to_id(void* entry, int index)
+ 
+     oid = *(ObjectID*)entry;
+ 
+-    if (oid.type != OID_TYPE_NULL) {
++    // An absent follower is already stored by ID.
++    if (oid.type == OID_TYPE_HANDLE) {
+         if (obj_handle_is_valid(oid.d.h)) {
+             flags = obj_field_int32_get(oid.d.h, OBJ_F_FLAGS);
+             if ((flags & OF_DESTROYED) != 0
+diff --git a/src/game/obj.h b/src/game/obj.h
+index 1208d9a9b980f7c12f20b9c76bf8b2ff0f56f1fc..7d0c7990388bfa3188c453534fda642341feb90a 100755
+--- a/src/game/obj.h
++++ b/src/game/obj.h
+@@ -414,6 +414,7 @@ void obj_arrayfield_uint32_set(int64_t obj, int fld, int index, unsigned int val
+ int64_t obj_arrayfield_int64_get(int64_t obj, int fld, int index);
+ void obj_arrayfield_int64_set(int64_t obj, int fld, int index, int64_t value);
+ int64_t obj_arrayfield_handle_get(int64_t obj, int fld, int index);
++void obj_follower_remove_at(int64_t obj, int index);
+ bool obj_arrayfield_obj_get(int64_t obj, int fld, int index, int64_t* value_ptr);
+ void obj_arrayfield_obj_set(int64_t obj, int fld, int index, int64_t value);
+ void obj_arrayfield_script_get(int64_t obj, int fld, int index, void* value);
+diff --git a/src/game/object.c b/src/game/object.c
+index cec2dfc788e120f7083ee17f8377ca9322c5608a..142c1cfa3ce8024b94d095a5ea4c9844b5305048 100755
+--- a/src/game/object.c
++++ b/src/game/object.c
+@@ -3816,6 +3816,11 @@ void object_list_followers(int64_t obj, ObjectList* objects)
+     cnt = obj_arrayfield_length_get(obj, OBJ_F_CRITTER_FOLLOWER_IDX);
+     for (index = 0; index < cnt; index++) {
+         follower_obj = obj_arrayfield_handle_get(obj, OBJ_F_CRITTER_FOLLOWER_IDX, index);
++        // Don't expose unloaded followers.
++        if (follower_obj == OBJ_HANDLE_NULL || !obj_handle_is_valid(follower_obj)
++            || (obj_field_int32_get(follower_obj, OBJ_F_FLAGS) & (OF_DESTROYED | OF_EXTINCT)) != 0) {
++            continue;
++        }
+ 
+         node = object_node_create();
+         node->obj = follower_obj;
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index db9ad0fd48e8fa37058ce9f4999eda48e5ba8707..b4501b762110988fec10968e39e98fcc2be15e90 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -241,8 +241,70 @@ TEST(an_empty_ammo_stack_is_not_an_ingredient)
+     obj_harness_destroy(pc);
+ }
+ 
++TEST(dismissing_a_stale_familiar_keeps_the_last_companion)
++{
++    actor = living(OBJ_TYPE_PC);
++    int64_t follower = living(OBJ_TYPE_NPC);
++    int64_t familiar = living(OBJ_TYPE_NPC);
++    obj_arrayfield_obj_set(actor, OBJ_F_CRITTER_FOLLOWER_IDX, 0, follower);
++    critter_leader_set(familiar, actor);
++    obj_field_int32_set(familiar, OBJ_F_NPC_FLAGS, ONF_FAMILIAR);
++    CHECK(critter_disband(familiar, true));
++    CHECK_INT(obj_arrayfield_length_get(actor, OBJ_F_CRITTER_FOLLOWER_IDX), 1);
++    CHECK(obj_arrayfield_handle_get(actor, OBJ_F_CRITTER_FOLLOWER_IDX, 0) == follower);
++    obj_harness_destroy(familiar);
++    obj_harness_destroy(follower);
++    obj_harness_destroy(actor);
++    actor = 0;
++}
++
++TEST(a_separated_follower_is_hidden_until_its_map_returns)
++{
++    int64_t pc_proto = living(OBJ_TYPE_PC);
++    int64_t proto = living(OBJ_TYPE_NPC);
++    int64_t pc, follower;
++    test_obj_find_move_off = true;
++    obj_create_inst(pc_proto, 1, &pc);
++    obj_create_inst(proto, 1, &follower);
++    test_obj_find_move_off = false;
++    ObjectID id = obj_get_id(follower);
++    obj_arrayfield_obj_set(pc, OBJ_F_CRITTER_FOLLOWER_IDX, 0, follower);
++    obj_save_preprocess(pc);
++    obj_pool_perm_oid_set(id, OBJ_HANDLE_NULL);
++    obj_load_postprocess(pc);
++    ObjectList list;
++    object_list_followers(pc, &list);
++    CHECK(list.head == NULL);
++    object_list_destroy(&list);
++    obj_save_preprocess(pc);
++    obj_load_postprocess(pc);
++    obj_pool_perm_oid_set(id, follower);
++    CHECK(obj_arrayfield_handle_get(pc, OBJ_F_CRITTER_FOLLOWER_IDX, 0) == follower);
++    // Removing the previous member must also move a still-unresolved ID.
++    int64_t other = living(OBJ_TYPE_NPC);
++    critter_leader_set(other, pc);
++    obj_arrayfield_obj_set(pc, OBJ_F_CRITTER_FOLLOWER_IDX, 0, other);
++    obj_arrayfield_obj_set(pc, OBJ_F_CRITTER_FOLLOWER_IDX, 1, follower);
++    obj_save_preprocess(pc);
++    obj_pool_perm_oid_set(id, OBJ_HANDLE_NULL);
++    obj_load_postprocess(pc);
++    actor = pc;
++    CHECK(critter_disband(other, true));
++    actor = 0;
++    obj_pool_perm_oid_set(id, follower);
++    CHECK_INT(obj_arrayfield_length_get(pc, OBJ_F_CRITTER_FOLLOWER_IDX), 1);
++    CHECK(obj_arrayfield_handle_get(pc, OBJ_F_CRITTER_FOLLOWER_IDX, 0) == follower);
++    obj_harness_destroy(other);
++    obj_harness_destroy(follower);
++    obj_harness_destroy(proto);
++    obj_harness_destroy(pc);
++    obj_harness_destroy(pc_proto);
++}
++
+ void test_imports_suite(void)
+ {
++    RUN(a_separated_follower_is_hidden_until_its_map_returns);
++    RUN(dismissing_a_stale_familiar_keeps_the_last_companion);
+     RUN(an_empty_ammo_stack_is_not_an_ingredient);
+     RUN(a_cancelled_throw_returns_one_item_without_spending_ap);
+     RUN(a_dead_target_and_our_own_follower_do_not_lock_combat);

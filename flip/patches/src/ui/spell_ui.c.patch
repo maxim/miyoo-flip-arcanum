@@ -1,0 +1,44 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/spell_ui.c b/src/ui/spell_ui.c
+index b31ebfe90b1436b39b12a8d8044f4a8a5a9c710a..e66ecec22f057bf5bb8077f43195e71a0390342a 100755
+--- a/src/ui/spell_ui.c
++++ b/src/ui/spell_ui.c
+@@ -1,5 +1,6 @@
+ #include "ui/spell_ui.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/combat_observer.h"
+ #include "game/crit_effects.h"
+ #include "game/critter.h"
+@@ -192,7 +193,7 @@ SpellUiActivate spell_ui_activate(int64_t obj, int spl)
+ 
+         if (inven_ui_is_created()) {
+             v1 = true;
+-        } else {
++        } else if (!flip_enabled()) { // Flip: flip/choosing.c opens instead
+             inven_ui_open(spell_ui_source_obj, OBJ_HANDLE_NULL, INVEN_UI_MODE_INVENTORY);
+         }
+     } else {
+@@ -430,6 +431,19 @@ void spell_ui_maintain_click(int slot)
+     magictech_interrupt(spell_ui_maintain_slots[slot].mt_id);
+ }
+ 
++// Flip: which spell is kept up in this slot, or -1.
++int spell_ui_maintain_spell(int slot)
++{
++    MagicTechRunInfo* run_info;
++
++    if (spell_ui_maintain_slots[slot].field_4 != 1
++        || !magictech_id_to_run_info(spell_ui_maintain_slots[slot].mt_id, &run_info)) {
++        return -1;
++    }
++
++    return run_info->spell;
++}
++
+ // 0x57C3F0
+ void spell_ui_maintain_hover(int slot)
+ {

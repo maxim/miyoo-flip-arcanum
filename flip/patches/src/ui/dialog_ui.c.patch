@@ -1,0 +1,48 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-25
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/dialog_ui.c b/src/ui/dialog_ui.c
+index 78c547967907e88693246a3952eedd2e99e2722d..989eb0b1adafbb1ce5c9d4b3d09746bac132a986 100755
+--- a/src/ui/dialog_ui.c
++++ b/src/ui/dialog_ui.c
+@@ -2,6 +2,7 @@
+ 
+ #include <stdio.h>
+ 
++#include "flip/flip.h"
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/broadcast.h"
+@@ -160,7 +161,12 @@ void dialog_ui_start_dialog(int64_t pc_obj, int64_t npc_obj, int script_num, int
+         entry->state.npc_obj = npc_obj;
+         entry->state.num = num;
+         entry->state.script_num = script_num;
+-        if (!dialog_begin(&(entry->state))) {
++        if (player_is_local_pc_obj(pc_obj)) {
++            flip_news_talk_begins(); // Flip:
++        }
++
++        // Flip: an exchange already on screen has paid out its results.
++        if (!flip_place_dialog(&entry->state, script_line) && !dialog_begin(&(entry->state))) {
+             dialog_unload(entry->dlg);
+             return;
+         }
+@@ -437,6 +443,8 @@ void dialog_ui_display(DialogUiEntry* entry)
+         for (index = 0; index < entry->state.num_options; index++) {
+             intgame_dialog_set_option(index, entry->state.options[index]);
+         }
++
++        flip_conversation_changed(); // Flip:
+     }
+ }
+ 
+@@ -471,6 +479,8 @@ void dialog_ui_pc_say(int64_t pc_obj, int64_t npc_obj, int type, int expires_in,
+         tb_remove(pc_obj);
+         tb_add(pc_obj, type, str);
+         tb_expire_in(pc_obj, expires_in);
++    } else {
++        flip_conversation_answered(str); // Flip:
+     }
+ }
+ 

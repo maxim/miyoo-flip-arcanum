@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:18 -0500
+Subject: [PATCH] Keep large ammunition stacks from losing weight
+
+Multiplying weight by quantity could overflow before division by
+four. Widen the product and also clamp the result before narrowing
+it to the return type.
+
+Adapted under the Sustainable Use License 1.0:
+Christophe Domergue
+https://github.com/adraenor/arcanum-modern/commit/ea328ece
+
+Co-authored-by: Christophe Domergue <domergue.christophe@gmail.com>
+
+diff --git a/src/game/item.c b/src/game/item.c
+index 16e895fa6a70649f71a864a139600812dcf254ec..6fd6aeb89ade6596d42ff6ff75f1175f9b0ee27e 100644
+--- a/src/game/item.c
++++ b/src/game/item.c
+@@ -404,7 +404,15 @@ int item_weight(int64_t item_obj, int64_t owner_obj)
+         // product, `(weight * qty) / 4` (0x4613ED `imul`, then the signed
+         // shift by 2); CE divided the quantity first. Equal for stock ammo,
+         // which weighs 1.
+-        weight = weight * obj_field_int32_get(item_obj, quantity_fld) / 4;
++        // Large stacks overflowed before the division.
++        int64_t total = (int64_t)weight * obj_field_int32_get(item_obj, quantity_fld) / 4;
++        if (total > INT_MAX) {
++            return INT_MAX;
++        }
++        if (total < INT_MIN) {
++            return INT_MIN;
++        }
++        weight = (int)total;
+     }
+ 
+     return weight;
+diff --git a/tests/test_compare_fixes.c b/tests/test_compare_fixes.c
+index 0f276dd7dc13fe35504eb85a2dc9e0aee8b1a232..3164787f028dccb8ac023dcebb1a523c7e2fce31 100644
+--- a/tests/test_compare_fixes.c
++++ b/tests/test_compare_fixes.c
+@@ -51,6 +51,7 @@
+ //   which in CE only log. QA1 phase 3.
+ 
+ #include <string.h>
++#include <limits.h>
+ #include "game/object_node.h"
+ #include "game/timeevent.h"
+ #include "tig/file.h"
+@@ -906,8 +907,21 @@ TEST(a_sleeping_wanderer_gets_up_near_the_day_standpoint)
+     sleeper = OBJ_HANDLE_NULL;
+ }
+ 
++TEST(a_large_ammo_stack_is_weighed_before_narrowing)
++{
++    int64_t ammo = obj_harness_create_proto(OBJ_TYPE_AMMO);
++    obj_field_int32_set(ammo, OBJ_F_AMMO_TYPE, 0);
++    obj_field_int32_set(ammo, OBJ_F_ITEM_WEIGHT, 3);
++    obj_field_int32_set(ammo, OBJ_F_AMMO_QUANTITY, 1000000000);
++    CHECK_INT(item_weight(ammo, OBJ_HANDLE_NULL), 750000000);
++    obj_field_int32_set(ammo, OBJ_F_ITEM_WEIGHT, 12);
++    CHECK_INT(item_weight(ammo, OBJ_HANDLE_NULL), INT_MAX);
++    obj_harness_destroy(ammo);
++}
++
+ void test_compare_fixes_suite(void)
+ {
++    RUN(a_large_ammo_stack_is_weighed_before_narrowing);
+     RUN(a_sleeping_wanderer_gets_up_near_the_day_standpoint);
+     RUN(poison_reschedules_without_blood_on_a_switched_off_victim);
+     RUN(map_cache_tracks_patches_and_loose_objects);

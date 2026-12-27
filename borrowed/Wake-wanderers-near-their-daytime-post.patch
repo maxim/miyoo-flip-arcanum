@@ -1,0 +1,153 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:17 -0500
+Subject: [PATCH] Wake wanderers near their daytime post
+
+Mrs. Cameron could sleep through the day. Her bed was within
+wandering distance of her daytime post, so no move woke her. Leave
+bed when the new post has no bed of its own.
+
+Reported and investigated by Dergash:
+https://github.com/alexbatalov/arcanum-ce/issues/168
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/a304b92a
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+
+diff --git a/src/game/ai.c b/src/game/ai.c
+index b26fc2402cbbb2a394e1120326d156549347846a..3f8608a597a4b1586c96779818980c1c06e4db07 100644
+--- a/src/game/ai.c
++++ b/src/game/ai.c
+@@ -4775,6 +4775,12 @@ bool ai_standpoints_process(int64_t obj, bool a2)
+ 
+     wandering_range = (npc_flags & (ONF_WANDERS_IN_DARK | ONF_WANDERS)) != 0 ? 4 : 1;
+     if (dist <= wandering_range) {
++        // The night bed may be in wandering range of a bedless day post.
++        if (is_sleeping && ai_find_nearest_bed(standpoint_loc) == OBJ_HANDLE_NULL) {
++            ai_wake_up(obj);
++            return true;
++        }
++
+         if ((npc_flags & ONF_WAYPOINTS_BED) == 0) {
+             npc_flags |= ONF_WAYPOINTS_BED;
+             obj_field_int32_set(obj, OBJ_F_NPC_FLAGS, npc_flags);
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 82437744401317693857d49151d0478f9c185331..9299060763ce39a95e74b10d417f5bf675ed5c24 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -744,6 +744,7 @@ add_dependencies(arcanum-tests arcanum-dialog-test-obj)
+ # the combat observer reads by name inside the engine; and the spell check
+ # (2026-10-30), for its second ask on a likely-to-fail estimate.
+ set(AI_TEST_STATICS
++    ai_standpoints_process
+     ai_desperate_now
+     ai_desperation_rolled
+     ai_check_use_spell
+@@ -1202,7 +1203,7 @@ add_dependencies(arcanum-tests arcanum-tc-test-obj)
+ # without the case itself overrunning. `area.c`'s flags likewise, for
+ # test_area.c.
+ # The map-cache fixture supplies a module and patch without booting the game.
+-foreach(_oor reputation:reputations rumor:rumor_qstate area:area_flags
++foreach(_oor reputation:reputations rumor:rumor_qstate area:area_flags timeevent:timeevent_time
+         gamelib:gamelib_mod_guid:gamelib_mod_guid_valid:gamelib_mod_dir_path:gamelib_mod_patch_paths)
+     string(REPLACE ":" ";" _oor "${_oor}")
+     list(POP_FRONT _oor _oor_src)
+@@ -1303,6 +1304,8 @@ target_link_options(arcanum-tests PRIVATE
+     "-Wl,--wrap=tile_art_id_at"
+     # test_compare_fixes: no slot dump from the null asserts (#388, #389).
+     "-Wl,--wrap=anim_stats"
++    "-Wl,--wrap=object_list_location"
++    "-Wl,--wrap=critter_leave_bed"
+     "-Wl,--wrap=timeevent_add_delay"
+     "-Wl,--wrap=anim_play_blood_splotch_fx"
+ )
+diff --git a/tests/test_compare_fixes.c b/tests/test_compare_fixes.c
+index d0abcb5bbaa0bf7444609471c63d7036d403653b..0f276dd7dc13fe35504eb85a2dc9e0aee8b1a232 100644
+--- a/tests/test_compare_fixes.c
++++ b/tests/test_compare_fixes.c
+@@ -51,6 +51,7 @@
+ //   which in CE only log. QA1 phase 3.
+ 
+ #include <string.h>
++#include "game/object_node.h"
+ #include "game/timeevent.h"
+ #include "tig/file.h"
+ #include "game/map.h"
+@@ -839,8 +840,75 @@ TEST(poison_reschedules_without_blood_on_a_switched_off_victim)
+     obj_harness_destroy(obj);
+ }
+ 
++extern DateTime timeevent_time[TIME_TYPE_COUNT];
++bool ai_standpoints_process(int64_t obj, bool force);
++
++static int64_t sleeper;
++static int64_t bed;
++static int wake_calls;
++
++void __real_object_list_location(int64_t loc, unsigned int flags, ObjectList* list);
++void __wrap_object_list_location(int64_t loc, unsigned int flags, ObjectList* list)
++{
++    if (sleeper == OBJ_HANDLE_NULL || flags != OBJ_TM_SCENERY) {
++        __real_object_list_location(loc, flags, list);
++        return;
++    }
++
++    // Start with an empty counted list, then put the bed at the night spot.
++    object_list_followers(sleeper, list);
++    if (loc == obj_field_int64_get(sleeper, OBJ_F_NPC_STANDPOINT_NIGHT)) {
++        list->head = object_node_create();
++        list->head->obj = bed;
++        list->head->next = NULL;
++    }
++}
++
++void __real_critter_leave_bed(int64_t obj, int64_t bed_obj);
++void __wrap_critter_leave_bed(int64_t obj, int64_t bed_obj)
++{
++    if (sleeper != OBJ_HANDLE_NULL && obj == sleeper && bed_obj == bed) {
++        wake_calls++;
++        return;
++    }
++    __real_critter_leave_bed(obj, bed_obj);
++}
++
++TEST(a_sleeping_wanderer_gets_up_near_the_day_standpoint)
++{
++    DateTime saved = timeevent_current_datetime();
++    tig_art_id_t art;
++    int64_t night = location_make(100, 100);
++
++    sleeper = obj_harness_create_proto(OBJ_TYPE_NPC);
++    bed = obj_harness_create_proto(OBJ_TYPE_SCENERY);
++    CHECK_INT(tig_art_scenery_id_create(1, TIG_ART_SCENERY_TYPE_BEDS, 0, 0, 0, &art), TIG_OK);
++    obj_field_int32_set(bed, OBJ_F_CURRENT_AID, art);
++    obj_field_handle_set(bed, OBJ_F_SCENERY_WHOS_IN_ME, sleeper);
++    test_obj_find_move_off = true;
++    obj_field_int64_set(sleeper, OBJ_F_LOCATION, night);
++    test_obj_find_move_off = false;
++    obj_field_int64_set(sleeper, OBJ_F_NPC_STANDPOINT_NIGHT, night);
++    obj_field_int64_set(sleeper, OBJ_F_NPC_STANDPOINT_DAY, location_make(103, 100));
++    obj_field_int32_set(sleeper, OBJ_F_CRITTER_FLAGS, OCF_SLEEPING);
++    obj_field_int32_set(sleeper, OBJ_F_NPC_FLAGS, ONF_WANDERS | ONF_WAYPOINTS_BED);
++
++    timeevent_time[TIME_TYPE_GAME_TIME].milliseconds = 0;
++    CHECK(ai_standpoints_process(sleeper, true));
++    CHECK_INT(wake_calls, 0);
++    timeevent_time[TIME_TYPE_GAME_TIME].milliseconds = 12 * 3600000;
++    CHECK(ai_standpoints_process(sleeper, true));
++    CHECK_INT(wake_calls, 1);
++
++    timeevent_time[TIME_TYPE_GAME_TIME] = saved;
++    obj_harness_destroy(bed);
++    obj_harness_destroy(sleeper);
++    sleeper = OBJ_HANDLE_NULL;
++}
++
+ void test_compare_fixes_suite(void)
+ {
++    RUN(a_sleeping_wanderer_gets_up_near_the_day_standpoint);
+     RUN(poison_reschedules_without_blood_on_a_switched_off_victim);
+     RUN(map_cache_tracks_patches_and_loose_objects);
+     RUN(recovered_destroyed_objects_do_not_keep_animations_alive);

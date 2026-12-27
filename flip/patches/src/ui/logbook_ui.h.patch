@@ -1,0 +1,33 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-24
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/ui/logbook_ui.h b/src/ui/logbook_ui.h
+index c50a9e637e1256083d3f1606d0c1913427a225bb..306af85c61111720d472a7b50fc61d33180a32f8 100755
+--- a/src/ui/logbook_ui.h
++++ b/src/ui/logbook_ui.h
+@@ -11,4 +11,24 @@ void logbook_ui_close(void);
+ bool logbook_ui_is_created(void);
+ void logbook_ui_check(void);
+ 
++// Flip: the logbook in large type (flip/logbook.c) reads it through these. They
++// need the window to be open.
++typedef enum LogbookUiState {
++    LOGBOOK_UI_STATE_PLAIN,
++    LOGBOOK_UI_STATE_ACTIVE, // a quest that's going on, or a blessing
++    LOGBOOK_UI_STATE_DONE,
++    LOGBOOK_UI_STATE_FAILED,
++    LOGBOOK_UI_STATE_CURSE,
++    LOGBOOK_UI_STATE_OVER, // a rumor that's proven false, or a healed injury
++} LogbookUiState;
++
++int logbook_ui_tab_get(void);
++void logbook_ui_tab_set(int tab);
++int logbook_ui_count_get(void);
++LogbookUiState logbook_ui_state_get(int index);
++
++// The date comes first, in a line of its own, except for kills and keys.
++void logbook_ui_text_get(int index, char* buffer, size_t maxlen);
++const char* logbook_ui_background_get(void);
++
+ #endif /* ARCANUM_UI_LOGBOOK_UI_H_ */

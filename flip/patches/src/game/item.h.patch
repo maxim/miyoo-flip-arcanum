@@ -1,0 +1,32 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/item.h b/src/game/item.h
+index ed425d18d8113d4430783f97705b4f751cd5cee6..cae40a0b3ca8f93af9845da8827e64ae8a190f24 100755
+--- a/src/game/item.h
++++ b/src/game/item.h
+@@ -61,6 +61,7 @@ int item_aptitude_crit_failure_chance(int64_t item_obj, int64_t owner_obj);
+ int item_aptitude_cut(int strength);
+ void item_inv_icon_size(int64_t item_id, int* width, int* height);
+ bool item_transfer(int64_t item_obj, int64_t critter_obj);
++void item_hand_over(int64_t item_obj, int64_t critter_obj); // Flip:
+ bool item_transfer_ex(int64_t item_obj, int64_t critter_obj, int inventory_location);
+ bool item_drop(int64_t item_obj);
+ bool item_drop_nearby(int64_t item_obj);
+@@ -160,6 +161,7 @@ int item_location_get(int64_t obj);
+ int64_t item_inventory_find_in_location(int64_t obj, int inventory_location);
+ void item_location_set(int64_t obj, int location);
+ const char* ammunition_type_get_name(int ammo_type);
++int64_t item_ammo_obj(int64_t obj, int ammo_type); // Flip:
+ int item_ammo_quantity_get(int64_t obj, int ammo_type);
+ bool item_ammo_transfer(int64_t from_obj, int64_t to_obj, int qty, int ammo_type, int64_t ammo_obj);
+ int64_t item_ammo_create(int quantity, int ammo_type, int64_t obj);
+@@ -185,6 +187,7 @@ void item_remove(int64_t item_obj);
+ void item_drop_at_loc(int64_t obj, int64_t loc);
+ void item_arrange_inventory(int64_t parent_obj, bool vertical);
+ void item_error_msg(int64_t obj, int reason);
++char* item_error_str(int reason); // Flip: public, for the lists
+ bool item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc_obj, int cost);
+ void item_drop_hotkeyed_items(int64_t obj);
+ bool item_decay_timeevent_process(TimeEvent* timeevent);

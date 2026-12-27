@@ -1,0 +1,159 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-27
+Subject: Changes for the Miyoo Flip
+
+diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
+index fd50f605b00fbd393b7e528ede2b277f4fb0bf37..50db125d803d8278c5c67ff2605e93d83aad0249 100644
+--- a/tests/test_save_slot.c
++++ b/tests/test_save_slot.c
+@@ -1,6 +1,7 @@
+ // R2: exercise the production four-file transaction, not a second model of it.
+ // Every fault/crash boundary is in real I/O. Archives are generated and loaded
+ // by TIG; metadata and thumbnail fixtures must agree with their generation.
++#include "flip/place.h" // Flip:
+ #include "game/gamelib.h"
+ #include "game/save_transaction.h"
+ 
+@@ -998,10 +999,142 @@ TEST(a_new_save_never_takes_a_number_that_is_used)
+     end();
+ }
+ 
++TEST(private_resume_is_never_a_player_slot_even_during_replacement)
++{
++    char name[64];
++    GameSaveList list;
++    slot_name = "FlipHere";
++    for (int interrupted = 0; interrupted <= 1; interrupted++) {
++        begin(true);
++        CHECK(tig_file_rename("save\\FlipHeredescription.gsi", "save\\FlipHereUsed.gsi") == 0);
++        fail_publish = interrupted;
++        CHECK(save_transaction_commit(slot_name, "Resume") == !interrupted);
++        reset_faults();
++        CHECK(gamelib_slot_recover());
++        CHECK(tig_file_exists("save\\FlipHereResume.gsi", NULL) == !interrupted);
++        CHECK(tig_file_exists("save\\FlipHereUsed.gsi", NULL) == interrupted);
++        CHECK(tig_file_unarchive("save\\FlipHere", "unpacked"));
++        check_text(REPO "/unpacked/data.sav", interrupted ? OLD_DATA : NEW_DATA);
++        CHECK_STR(gamelib_last_save_name(), "");
++        CHECK(!gamelib_save_name_resolve(slot_name, name, sizeof(name)));
++        write_text(REPO "/Save/SlotAutoAuto-Save.gsi", "player");
++        gamelib_savelist_create(&list);
++        CHECK_INT(list.count, 1);
++        CHECK_STR(gamelib_last_save_name(), "SlotAutoAuto-Save");
++        gamelib_savelist_destroy(&list);
++        end();
++    }
++    slot_name = "Slot0001";
++}
++
++#ifdef __linux__
++// ----- The place to come back to after a power cut -----
++
++#define TICKET REPO "/Save/FlipHereResume.gsi"
++
++void pretend_to_be_on_flip(bool on_flip);
++
++// As if it had been written since the game started. The game only believes that
++// after trying to give it up, which fails here.
++static void begin_with_ticket(void)
++{
++    begin(true);
++    write_text(TICKET, "a place");
++    fail_at = 1;
++    armed = true;
++    pretend_to_be_on_flip(true);
++    CHECK(!flip_place_pending(true));
++    pretend_to_be_on_flip(false);
++    reset_faults();
++    CHECK(access(TICKET, F_OK) == 0);
++}
++
++// Leaves no ticket for the tests that follow. What a child process did with the file,
++// this one doesn't know.
++static void end_with_ticket(void)
++{
++    write_text(TICKET, "a place");
++    flip_place_forget();
++    end();
++}
++
++// It's given up once the save can be finished, but never after that.
++static void check_ticket(void)
++{
++    bool prepared = access(TXN "/record.tmp", F_OK) == 0
++        || access(TXN "/pending", F_OK) == 0
++        || access(TXN "/settled", F_OK) == 0
++        || access(TXN "/new.gsi", F_OK) != 0;
++
++    CHECK(access(TICKET, F_OK) == 0 || prepared);
++    CHECK(save_transaction_recover());
++    CHECK(!new_visible() || access(TICKET, F_OK) != 0);
++}
++
++TEST(a_save_that_has_no_room_leaves_the_place_to_come_back_to)
++{
++    static const char* const files[] = { "old.tfai", "old.tfaf", "old.gsi", "record.tmp" };
++    unsigned int index;
++
++    for (index = 0; index < sizeof(files) / sizeof(files[0]); index++) {
++        begin_with_ticket();
++        fail_open = files[index];
++        CHECK(!save_transaction_commit(slot_name, "description"));
++        reset_faults();
++        CHECK(access(TICKET, F_OK) == 0);
++        check_ticket();
++        check_generation(false, true);
++        end_with_ticket();
++    }
++}
++
++TEST(a_new_save_and_the_old_place_are_never_there_together)
++{
++    int limit;
++    int point;
++
++    begin_with_ticket();
++    armed = true;
++    CHECK(save_transaction_commit(slot_name, "description"));
++    limit = events;
++    reset_faults();
++    CHECK(access(TICKET, F_OK) != 0);
++    end_with_ticket();
++
++    for (point = 1; point <= limit; point++) {
++        pid_t child;
++        int status;
++
++        begin_with_ticket();
++        fail_at = point;
++        armed = true;
++        save_transaction_commit(slot_name, "description");
++        reset_faults();
++        check_ticket();
++        end_with_ticket();
++
++        begin_with_ticket();
++        fflush(NULL);
++        child = fork();
++        if (child == 0) {
++            kill_at = point;
++            armed = true;
++            _exit(save_transaction_commit(slot_name, "description") ? 0 : 1);
++        }
++        CHECK(child > 0 && waitpid(child, &status, 0) == child && WIFSIGNALED(status));
++        check_ticket();
++        end_with_ticket();
++    }
++}
++#endif
++
+ void test_save_slot_suite(void)
+ {
++    RUN(private_resume_is_never_a_player_slot_even_during_replacement);
+     RUN(a_new_save_never_takes_a_number_that_is_used);
+ #ifdef __linux__
++    RUN(a_save_that_has_no_room_leaves_the_place_to_come_back_to);
++    RUN(a_new_save_and_the_old_place_are_never_there_together);
+     RUN(power_cuts_lose_dirty_writes_during_commit_and_recovery);
+     RUN(lookup_errors_preserve_the_pending_generation);
+ #endif

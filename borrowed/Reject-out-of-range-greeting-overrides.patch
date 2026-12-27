@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Sun, 27 Dec 2026 12:48:16 -0500
+Subject: [PATCH] Reject out-of-range greeting overrides
+
+An invalid greeting status could write beyond both override tables.
+Parse it before narrowing and stop at an invalid index, keeping the
+earlier overrides.
+
+Adapted under the Sustainable Use License 1.0:
+Artem Sylchuk
+https://github.com/lu4nik/arcanum-ce/commit/fc60676a
+
+Co-authored-by: Artem Sylchuk <artem@dev-branch.com>
+
+diff --git a/src/game/dialog.c b/src/game/dialog.c
+index c0abae76db5de512ee211eae847579d72f3751ee..594c87ecd748b77163be119a280d2f4bcbd453b3 100755
+--- a/src/game/dialog.c
++++ b/src/game/dialog.c
+@@ -1,6 +1,9 @@
+ #include "game/dialog.h"
+ 
++#include <ctype.h>
++#include <limits.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ 
+ #include "game/ai.h"
+ #include "game/anim.h"
+@@ -3876,7 +3879,12 @@ void dialog_build_greeting(DialogState* a1, const char* str)
+                 break;
+             }
+ 
+-            index = atoi(str);
++            // A bad greeting status wrote past both tables.
++            long status = strtol(str, NULL, 10);
++            if (status < 0 || status >= (long)SDL_arraysize(flags)) {
++                break;
++            }
++            index = (int)status;
+ 
+             while (*str != '\0' && *str != ' ') {
+                 str++;
+diff --git a/tests/test_dialog_options.c b/tests/test_dialog_options.c
+index 1fef21516de4f80d7f22c2ff40135127cc837a30..e4e407ceb8a77b30263bd57e3cba1174f7f78878 100644
+--- a/tests/test_dialog_options.c
++++ b/tests/test_dialog_options.c
+@@ -394,6 +394,13 @@ TEST(a_greeting_override_ends_at_its_string)
+ 
+     armed_speak = true;
+     dialog_build_greeting(&state, greeting);
++    CHECK_INT(state.status, DIALOG_STATUS_FLOAT_AND_END);
++    CHECK_INT(state.num, 10);
++
++    // A bad status must stop the overrides before writing past flags[9].
++    state.status = 0;
++    state.num = 0;
++    dialog_build_greeting(&state, "0 fl10,10 fl30,0 fl20");
+     armed_speak = false;
+     CHECK_INT(state.status, DIALOG_STATUS_FLOAT_AND_END);
+     CHECK_INT(state.num, 10);
