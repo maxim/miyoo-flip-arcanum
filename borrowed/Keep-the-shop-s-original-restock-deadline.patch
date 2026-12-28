@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Mon, 28 Dec 2026 11:15:33 -0500
+Subject: [PATCH] =?UTF-8?q?Keep=20the=20shop=E2=80=99s=20original=20restoc?=
+ =?UTF-8?q?k=20deadline?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Closing the same shop repeatedly could put off tomorrow’s stock
+forever. Keep its pending event without blocking another shop that
+uses the same list of goods.
+
+From adraenor, Sustainable Use License 1.0:
+https://github.com/adraenor/arcanum-modern/commit/4730f5a6
+
+diff --git a/src/game/item.c b/src/game/item.c
+index 9c4b77785a1dc92d27aeebb9cff3e68c8cb98697..bb4020b1875305af930e3e782c3acd9099161cf8 100644
+--- a/src/game/item.c
++++ b/src/game/item.c
+@@ -2537,7 +2537,11 @@ void item_inventory_respawn_schedule(int64_t obj)
+     inven_source_obj = item_inventory_source(obj);
+     if (inven_source_obj != OBJ_HANDLE_NULL) {
+         item_respawn_test_obj = obj;
+-        timeevent_clear_all_ex(TIMEEVENT_TYPE_NPC_RESPAWN, item_inventory_respawn_timeevent_match);
++        // Flip, from adraenor 4730f5a6: reopening the shop must not push
++        // the same restock another 12–24 hours into the future.
++        if (timeevent_any(TIMEEVENT_TYPE_NPC_RESPAWN, item_inventory_respawn_timeevent_match)) {
++            return;
++        }
+         timeevent.type = TIMEEVENT_TYPE_NPC_RESPAWN;
+         timeevent.params[0].object_value = obj;
+ 
+diff --git a/tests/test_imports.c b/tests/test_imports.c
+index 238d755daaa3b0e8dfc0fb7fe36b4b6274348bb0..ff0647241e8b6cc7203554796d4ecedff04f7940 100644
+--- a/tests/test_imports.c
++++ b/tests/test_imports.c
+@@ -28,6 +28,7 @@
+ #include "game/spell.h"
+ #include "game/name.h"
+ #include "game/stat.h"
++#include "game/timeevent.h"
+ #include "obj_harness.h"
+ #include "test_harness.h"
+ 
+@@ -535,10 +536,45 @@ TEST(a_drop_that_fails_costs_nothing)
+     obj_harness_destroy(pc);
+ }
+ 
++static DateTime due;
++static int restocks;
++
++static bool count_restock(TimeEvent* event)
++{
++    restocks++;
++    if (event->params[0].object_value == actor) {
++        CHECK(event->datetime.value == due.value);
++    }
++    return false;
++}
++
++TEST(revisiting_a_shop_keeps_its_restock_deadline)
++{
++    actor = obj_harness_create_proto(OBJ_TYPE_CONTAINER);
++    int64_t other = obj_harness_create_proto(OBJ_TYPE_CONTAINER);
++    obj_field_int32_set(actor, OBJ_F_CONTAINER_INVENTORY_SOURCE, 1);
++    obj_field_int32_set(other, OBJ_F_CONTAINER_INVENTORY_SOURCE, 1);
++    // The first shop is almost due. The second uses the same stock list.
++    TimeEvent event = { .type = TIMEEVENT_TYPE_NPC_RESPAWN };
++    event.params[0].object_value = actor;
++    DateTime delay = { .milliseconds = 1000 };
++    CHECK(timeevent_add_delay_at(&event, &delay, &due));
++    item_inventory_respawn_schedule(actor);
++    item_inventory_respawn_schedule(other);
++    restocks = 0;
++    timeevent_any(TIMEEVENT_TYPE_NPC_RESPAWN, count_restock);
++    CHECK_INT(restocks, 2);
++    timeevent_clear_all_typed(TIMEEVENT_TYPE_NPC_RESPAWN);
++    obj_harness_destroy(other);
++    obj_harness_destroy(actor);
++    actor = 0;
++}
++
+ void test_imports_suite(void)
+ {
+     RUN(a_drop_that_fails_costs_nothing);
+     RUN(a_shop_opens_though_its_gold_can_not_move);
++    RUN(revisiting_a_shop_keeps_its_restock_deadline);
+     RUN(a_queued_conversation_stops_when_the_speaker_is_attacked);
+     RUN(uap_uses_classic_plate_and_keeps_walking_shields);
+     RUN(mastery_quotes_the_fatigue_that_the_spell_charges);

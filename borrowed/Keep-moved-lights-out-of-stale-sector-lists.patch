@@ -1,0 +1,388 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Mon, 28 Dec 2026 11:17:19 -0500
+Subject: [PATCH] Keep moved lights out of stale sector lists
+
+A teleport could load the destination twice and leave a light
+behind for the next draw or save. Check each sector before touching
+it, remove stale references on destruction, and keep the outer
+sector walk protected during cleanup. Avoid uninitialized tile
+coordinates when light or roof samples lie outside the map.
+
+Vsevolod Lahutin (xojltoh), Sustainable Use License 1.0:
+https://github.com/adraenor/arcanum-modern/commit/8dfc5fe2
+
+diff --git a/src/game/light.c b/src/game/light.c
+index 93d2a5f16f60bffa9be7819590309d6b77923ef7..e29c135398395cf1e572f6c9d628b566f5fa529f 100644
+--- a/src/game/light.c
++++ b/src/game/light.c
+@@ -325,10 +325,32 @@ void light_buffers_unlock(void)
+     }
+ }
+ 
++// Flip, from Renaissance 8dfc5fe2: an off-map corner leaves the location
++// unset. Starting the light grid there could hang the draw loop. Extend
++// the same 40 x 20 sample grid past the map, including left and above it.
++static void light_anchor_xy(int64_t sx, int64_t sy, int64_t* x, int64_t* y)
++{
++    int64_t loc;
++    int64_t origin_x;
++    int64_t origin_y;
++    int64_t dx;
++    int64_t dy;
++
++    if (location_at(sx, sy, &loc)) {
++        location_xy(loc, x, y);
++        return;
++    }
++
++    location_xy(LOCATION_MAKE(0, 0), &origin_x, &origin_y);
++    dx = (sx - origin_x) % 40;
++    dy = (sy - origin_y) % 20;
++    *x = sx - (dx < 0 ? dx + 40 : dx);
++    *y = sy - (dy < 0 ? dy + 20 : dy);
++}
++
+ // 0x4D8350
+ void light_draw(GameDrawInfo* draw_info)
+ {
+-    int64_t center_loc;
+     int64_t cx;
+     int64_t cy;
+ 
+@@ -340,8 +362,7 @@ void light_draw(GameDrawInfo* draw_info)
+         return;
+     }
+ 
+-    location_at(light_iso_content_rect.width / 2, light_iso_content_rect.height / 2, &center_loc);
+-    location_xy(center_loc, &cx, &cy);
++    light_anchor_xy(light_iso_content_rect.width / 2, light_iso_content_rect.height / 2, &cx, &cy);
+     cx += 40;
+     cy += 20;
+ 
+@@ -648,15 +669,33 @@ bool light_write_dif(TigFile* stream, Light* light)
+     return light_write(stream, light);
+ }
+ 
++// Flip, from Renaissance 8dfc5fe2: before freeing an object light, drop
++// even duplicate or misplaced entries. Draw and save both read these lists.
++static Light* light_being_removed;
++
++static bool light_remove_from_sector(Sector* sector)
++{
++    while (sector_light_list_remove(&sector->lights, light_being_removed)) {
++    }
++    return true;
++}
++
+ // 0x4D9510
+ void light_sector_list_remove(Light* light)
+ {
+     int64_t sector_id;
+     Sector* sector;
+ 
++    if (!light_is_unattached(light)) {
++        // The sweep includes the current sector. No lock or load is needed.
++        light_being_removed = light;
++        sector_enumerate(light_remove_from_sector);
++        light_being_removed = NULL;
++        return;
++    }
++
+     sector_id = sector_id_from_loc(light->loc);
+-    if (light_is_unattached(light) || sector_loaded(sector_id)) {
+-        sector_lock(sector_id, &sector);
++    if (sector_lock(sector_id, &sector)) {
+         sector_light_list_remove(&(sector->lights), light);
+         sector_unlock(sector_id);
+     }
+@@ -1627,8 +1666,10 @@ void light_move(Light* light, int64_t loc, int offset_x, int offset_y)
+             light_set_offset(light, offset_x, offset_y);
+         }
+     } else {
+-        if (v1 || sector_loaded(new_sector_id)) {
+-            sector_lock(old_sector_id, &sector);
++        // Flip, from Renaissance 8dfc5fe2: the crossed checks left a light
++        // behind on teleport and loaded its destination just to add it twice.
++        // Loading a sector already lists the lights of the objects there.
++        if ((v1 || sector_loaded(old_sector_id)) && sector_lock(old_sector_id, &sector)) {
+             sector_light_list_remove(&(sector->lights), light);
+             sector_unlock(old_sector_id);
+         }
+@@ -1636,8 +1677,7 @@ void light_move(Light* light, int64_t loc, int offset_x, int offset_y)
+         light_set_location(light, loc);
+         light_set_offset(light, offset_x, offset_y);
+ 
+-        if (v1 || sector_loaded(old_sector_id)) {
+-            sector_lock(new_sector_id, &sector);
++        if ((v1 || sector_loaded(new_sector_id)) && sector_lock(new_sector_id, &sector)) {
+             sector_light_list_add(&(sector->lights), light);
+             sector_unlock(new_sector_id);
+         }
+@@ -2446,7 +2486,6 @@ void light_render_internal(GameDrawInfo* draw_info)
+     Light* light;
+     bool art_anim_data_loaded;
+     TigArtAnimData art_anim_data;
+-    int64_t loc;
+     int64_t loc_x;
+     int64_t loc_y;
+ 
+@@ -2493,8 +2532,7 @@ void light_render_internal(GameDrawInfo* draw_info)
+                                 tig_art_anim_data(light->art_id, &art_anim_data);
+                             }
+ 
+-                            location_at(rect_node->rect.x, rect_node->rect.y, &loc);
+-                            location_xy(loc, &loc_x, &loc_y);
++                            light_anchor_xy(rect_node->rect.x, rect_node->rect.y, &loc_x, &loc_y);
+ 
+                             int max_x = rect_node->rect.x + rect_node->rect.width - 1;
+                             int max_y = rect_node->rect.y + rect_node->rect.height - 1;
+diff --git a/src/game/roof.c b/src/game/roof.c
+index b50b00789f76b0ff024696e1c5744e0810923914..f409a63041a4323067f70aa68798d4891810294d 100755
+--- a/src/game/roof.c
++++ b/src/game/roof.c
+@@ -659,7 +659,10 @@ bool roof_is_covered_xy(int64_t x, int64_t y, bool check_faded)
+ {
+     int64_t loc;
+ 
+-    location_at(x, y, &loc);
++    // Flip, from Renaissance 8dfc5fe2: off the map there's no roof and loc is unset.
++    if (!location_at(x, y, &loc)) {
++        return false;
++    }
+     return roof_is_covered_loc(loc, check_faded);
+ }
+ 
+diff --git a/src/game/sector.c b/src/game/sector.c
+index 06cbd8a6f14853b1402eadc1c8b9a809ba4d648a..b74ce11ff420ce3bfe9e206fff91e5373748646f 100755
+--- a/src/game/sector.c
++++ b/src/game/sector.c
+@@ -1201,6 +1201,9 @@ void sector_art_cache_disable(void)
+ void sector_enumerate(SectorEnumerateFunc func)
+ {
+     unsigned int index;
++    // Flip: a day/night update can free an object light and walk the sectors
++    // again. Keep locks disabled until the outer walk is finished.
++    bool was_enumerating = in_sector_enumerate;
+ 
+     in_sector_enumerate = true;
+ 
+@@ -1214,7 +1217,7 @@ void sector_enumerate(SectorEnumerateFunc func)
+         }
+     }
+ 
+-    in_sector_enumerate = false;
++    in_sector_enumerate = was_enumerating;
+ }
+ 
+ // 0x4D10C0
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index d87488d1671a1dbf1937c5d243147992a8f27708..5eb6ae3ccd7b1f7ca9338458cad65d08353e5b31 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1209,17 +1209,23 @@ add_custom_target(arcanum-tc-test-obj DEPENDS "${TC_TEST_OBJ}")
+ target_link_libraries(arcanum-tests PRIVATE "${TC_TEST_OBJ}")
+ add_dependencies(arcanum-tests arcanum-tc-test-obj)
+ 
++target_sources(arcanum-tests PRIVATE "test_light_sectors.c")
++
+ # `reputation.c` and `rumor.c`: the tables test_out_of_range_lines.c points at
+ # a buffer it owns, so a shipped line's out-of-range index (QA1) is pinned
+ # without the case itself overrunning. `area.c`'s flags likewise, for
+ # test_area.c.
+ # The map-cache fixture supplies a module and patch without booting the game.
+-foreach(_oor reputation:reputations rumor:rumor_qstate area:area_flags sector:sector_cache_size:sector_cache_capacity:sector_save_func:sector_load_func timeevent:timeevent_time
++foreach(_oor light:light_iso_window_invalidate_rect reputation:reputations rumor:rumor_qstate area:area_flags sector:sector_cache_size:sector_cache_capacity:sector_save_func:sector_load_func timeevent:timeevent_time
+         gamelib:gamelib_mod_guid:gamelib_mod_guid_valid:gamelib_mod_dir_path:gamelib_mod_patch_paths)
+     string(REPLACE ":" ";" _oor "${_oor}")
+     list(POP_FRONT _oor _oor_src)
++    set(_oor_funcs "")
++    if(_oor_src STREQUAL "light")
++        set(_oor_funcs light_anchor_xy)
++    endif()
+     set(_oor_args "")
+-    foreach(sym IN LISTS _oor)
++    foreach(sym IN LISTS _oor _oor_funcs)
+         list(APPEND _oor_args "--globalize-symbol=${sym}")
+     endforeach()
+     set(_oor_obj "${CMAKE_CURRENT_BINARY_DIR}/${_oor_src}_globalized.o")
+@@ -1231,7 +1237,7 @@ foreach(_oor reputation:reputations rumor:rumor_qstate area:area_flags sector:se
+         COMMAND "${CMAKE_COMMAND}" -E rm -f ${_oor_src}.c${CMAKE_C_OUTPUT_EXTENSION}
+         COMMAND "${CMAKE_COMMAND}"
+             "-DOBJ=${_oor_obj}"
+-            "-DSYMS="
++            "-DSYMS=${_oor_funcs}"
+             "-DDATA_SYMS=${_oor}"
+             "-DNM=${CMAKE_NM}"
+             -P "${CMAKE_CURRENT_SOURCE_DIR}/verify_globalized.cmake"
+diff --git a/tests/test_light_sectors.c b/tests/test_light_sectors.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..235f69c7314f9c863ebfb2281bec61c53bedc29a
+--- /dev/null
++++ b/tests/test_light_sectors.c
+@@ -0,0 +1,145 @@
++// Flip, from Renaissance 8dfc5fe2: exercise the real sector lists, object
++// handles and tile projection with test_save_slot's in-memory sector loader.
++#include "game/light.h"
++#include "game/location.h"
++#include "game/object.h"
++#include "game/roof.h"
++#include "game/sector.h"
++#include "obj_harness.h"
++#include "test_harness.h"
++
++extern IsoInvalidateRectFunc* light_iso_window_invalidate_rect;
++extern void light_anchor_xy(int64_t sx, int64_t sy, int64_t* x, int64_t* y);
++extern unsigned int sector_cache_size;
++extern bool test_obj_find_move_off;
++
++static void check_map_edge(void)
++{
++    int64_t limit_x, limit_y, x, y;
++    location_limits_get(&limit_x, &limit_y);
++    location_limits_set(16, 16);
++
++    // Inside tile (0,0), use its actual top left, not a rounded sample point.
++    light_anchor_xy(1, 1, &x, &y);
++    CHECK_INT(x, -40);
++    CHECK_INT(y, 0);
++    light_anchor_xy(101, 1, &x, &y);
++    CHECK_INT(x, 80);
++    CHECK_INT(y, 0);
++    light_anchor_xy(-81, -21, &x, &y);
++    CHECK_INT(x, -120);
++    CHECK_INT(y, -40);
++
++    // With roofs enabled even a failed lookup used to try to load a tile.
++    roof_toggle();
++    CHECK(!roof_is_covered_xy(101, 1, false));
++    CHECK(!roof_is_covered_xy(-81, -21, true));
++    CHECK_INT(sector_cache_size, 0);
++    roof_toggle();
++    location_limits_set(limit_x, limit_y);
++}
++
++static int64_t owner;
++
++static void ignore_redraw(TigRect* rect)
++{
++    (void)rect;
++}
++
++static bool destroy_during_sector_walk(Sector* sector)
++{
++    Sector* locked;
++    light_destroy_for_obj(owner);
++    // A nested cleanup must not lift the outer walk's lock guard.
++    bool acquired = sector_lock(sector->id, &locked);
++    CHECK(!acquired);
++    if (acquired) {
++        sector_unlock(sector->id);
++    }
++    return false;
++}
++
++static void check_object_lights(Sector* first)
++{
++    int64_t here = sector_loc_from_id(first->id);
++    int64_t there = sector_loc_from_id(first->id + 1);
++    int64_t proto = obj_harness_create_proto(OBJ_TYPE_GENERIC);
++    Sector* second;
++    Light* torch = CALLOC(1, sizeof(*torch));
++    Light* overlay = CALLOC(1, sizeof(*overlay));
++    Light other;
++
++    test_obj_find_move_off = true;
++    obj_create_inst(proto, here, &owner);
++    test_obj_find_move_off = false;
++    torch->obj = owner;
++    torch->loc = here;
++    torch->flags = LF_00000020; // No animation or art files in the fixture.
++    *overlay = *torch;
++    other = *torch;
++    obj_field_int32_set(owner, OBJ_F_RENDER_FLAGS, ORF_80000000);
++    obj_field_ptr_set(owner, OBJ_F_LIGHT_HANDLE, torch);
++    sector_light_list_add(&first->lights, torch);
++
++    // Neither direction may force the missing sector into the cache.
++    light_move_for_obj(owner, there, 3, 4);
++    CHECK(first->lights.head == NULL);
++    CHECK_INT(torch->loc, there);
++    CHECK_INT(torch->offset_x, 3);
++    CHECK(!sector_loaded(first->id + 1));
++    light_move_for_obj(owner, here, 0, 0);
++    CHECK(first->lights.head && first->lights.head->data == torch && !first->lights.head->next);
++    CHECK(!sector_loaded(first->id + 1));
++
++    if (sector_lock(first->id + 1, &second)) {
++        light_move_for_obj(owner, there, 0, 0);
++        CHECK(first->lights.head == NULL);
++        CHECK(second->lights.head && second->lights.head->data == torch && !second->lights.head->next);
++
++        // Recreate stale and duplicate entries for both kinds of object light.
++        obj_arrayfield_ptr_set(owner, OBJ_F_OVERLAY_LIGHT_HANDLES, 2, overlay);
++        sector_light_list_add(&first->lights, torch);
++        sector_light_list_add(&first->lights, overlay);
++        sector_light_list_add(&second->lights, &other);
++        sector_light_list_add(&second->lights, torch);
++        sector_light_list_add(&second->lights, overlay);
++        sector_enumerate(destroy_during_sector_walk);
++        CHECK(obj_field_ptr_get(owner, OBJ_F_LIGHT_HANDLE) == NULL);
++        CHECK(obj_arrayfield_ptr_get(owner, OBJ_F_OVERLAY_LIGHT_HANDLES, 2) == NULL);
++        CHECK(first->lights.head == NULL);
++        CHECK(second->lights.head && second->lights.head->data == &other && !second->lights.head->next);
++        CHECK(sector_light_list_remove(&second->lights, &other));
++        CHECK(sector_unlock(second->id));
++    } else {
++        CHECK(false);
++        light_destroy_for_obj(owner);
++        light_deallocate(overlay);
++    }
++    obj_harness_destroy(owner);
++    obj_harness_destroy(proto);
++}
++
++// Run before the fixture shrinks its cache to one sector for eviction tests.
++void check_light_sectors(void)
++{
++    Sector* first;
++    IsoInvalidateRectFunc* saved = light_iso_window_invalidate_rect;
++    check_map_edge();
++    bool ready = obj_harness_init();
++    CHECK(ready);
++    if (!ready) {
++        return;
++    }
++    light_iso_window_invalidate_rect = ignore_redraw;
++    if (sector_lock(1, &first)) {
++        check_object_lights(first);
++        CHECK(sector_unlock(1));
++    } else {
++        CHECK(false);
++    }
++    light_iso_window_invalidate_rect = saved;
++    object_flush();
++    sector_reset();
++    sector_block_list_node_pool_exit();
++    obj_harness_exit();
++}
+diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
+index 3f35978200d73d8ae151e855eea62095d896fe1d..0cc2e0a40c5db34f01f564756e8326802ecfefa1 100644
+--- a/tests/test_save_slot.c
++++ b/tests/test_save_slot.c
+@@ -262,6 +262,7 @@ static void check_generation(bool is_new, bool old_exists)
+ #include "game/object.h"
+ #include "game/script.h"
+ 
++extern void check_light_sectors(void);
+ extern void script_release_focus_objs(ScriptFocusObject type, ObjectList* objects);
+ 
+ static bool sector_fixture;
+@@ -307,6 +308,7 @@ TEST(sector_failures_retain_the_dirty_copy_for_retry)
+ 
+     sector_load_func = fake_sector_load;
+     sector_save_func = reject_sector_write;
++    check_light_sectors();
+     loads = 0;
+     unsigned int capacity = sector_cache_capacity;
+     sector_cache_capacity = 1;

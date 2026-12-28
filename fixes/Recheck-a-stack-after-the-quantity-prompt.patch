@@ -85,10 +85,10 @@ index 3306f139d5258fe41ee5f89bba0b47523a3b40f1..f1c4871390a22f2a84f4678dfa035bb7
      pkt->type = 81;
      pkt->field_5C = inven_ui_pending_cost;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index aff987d19373c2c44b982f06776f0de62cc6dc10..2b97a0062b4d79a6f45d26469d4d2758eb7dc45e 100644
+index d6ec0452e981701393e49c642a333476cfbc3bc8..be9e923be2297943b202441128e51205e5a61c01 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -135,6 +135,7 @@ target_compile_definitions(arcanum-tests PRIVATE ARCANUM_TESTS_GNU_LINK=1)
+@@ -136,6 +136,7 @@ target_compile_definitions(arcanum-tests PRIVATE ARCANUM_TESTS_GNU_LINK=1)
  target_sources(arcanum-tests PRIVATE
      "test_combat_observer.c"
      "test_save_slot.c"
@@ -96,7 +96,7 @@ index aff987d19373c2c44b982f06776f0de62cc6dc10..2b97a0062b4d79a6f45d26469d4d2758
      "test_save_bounds.c"
      "test_ai_memo.c"
      "test_combat_order.c"
-@@ -1074,6 +1075,10 @@ set(INVEN_UI_TEST_DATA
+@@ -1077,6 +1078,10 @@ set(INVEN_UI_TEST_DATA
  )
  set(INVEN_UI_TEST_OBJ "${CMAKE_CURRENT_BINARY_DIR}/inven_ui_globalized.o")
  set(_inven_ui_globalize_args "")
@@ -193,10 +193,10 @@ index 0000000000000000000000000000000000000000..2e9b79eee27982fd348d939e155193e1
 +    RUN(what_is_gone_by_the_time_of_the_answer_does_not_change_hands);
 +}
 diff --git a/tests/tests_main.c b/tests/tests_main.c
-index 179265ae77b3a91d9e0ff127386ec4d7d95567fe..4fd65e877527c963a2d85328709fd1b342483f3f 100644
+index 158d73b0ff9ccf85adb46cf9a27d1777dc04bb42..4bec4a95f90d4fc6828ff9301b52d399307135f9 100644
 --- a/tests/tests_main.c
 +++ b/tests/tests_main.c
-@@ -118,6 +118,7 @@ void test_determinism_suite(void);
+@@ -120,6 +120,7 @@ void test_determinism_suite(void);
  #if ARCANUM_TESTS_GNU_LINK
  void test_script_suite(void);
  void test_save_slot_suite(void);
@@ -204,7 +204,7 @@ index 179265ae77b3a91d9e0ff127386ec4d7d95567fe..4fd65e877527c963a2d85328709fd1b3
  void test_save_bounds_suite(void);
  #endif
  void test_mod_format_bounds_suite(void);
-@@ -251,6 +252,7 @@ int main(void)
+@@ -255,6 +256,7 @@ int main(void)
  #if ARCANUM_TESTS_GNU_LINK
      test_script_suite();
      test_save_slot_suite();

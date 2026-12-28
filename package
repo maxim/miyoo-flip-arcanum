@@ -25,7 +25,7 @@ docker info > /dev/null 2>&1 || fail "Docker isn't running. Start it and try aga
 image=arcanum-flip-build:$(git hash-object "$here/Dockerfile" | cut -c1-12)
 docker image inspect "$image" > /dev/null 2>&1 || fail "The image to build in is missing. Run ./build first."
 
-# These two come from their authors, at exactly these versions. The mods for the
+# These come from their authors, at exactly these versions. The mods for the
 # engine are only in its releases, not in its source.
 source "$here/upstream.env"
 downloads=$here/downloads
@@ -43,6 +43,21 @@ get https://github.com/Dergash/arcanum-uap-hotfixes/releases/download/1.2.1/uap-
 get "https://raw.githubusercontent.com/zsogg/arcanum-ce.combat/$commit/arcanum-ce-r6-beta-linux-x64.tar.gz" \
   aa9fb3b9c068f18cb18a9a6469b3ef79b56a609c108978e4efc074c504c68308 arcanum-ce-r6-beta-linux-x64.tar.gz
 
+# Dergash's dialogue and ambient sound fixes since 1.2.1.
+revision=aafea2dcf815c22e014ff196592fae34214008f5
+base=https://raw.githubusercontent.com/Dergash/arcanum-uap-hotfixes/$revision/modules/Arcanum
+mkdir -p "$downloads/uap-$revision"
+while read -r sum path; do
+  get "$base/$path" "$sum" "uap-$revision/${path##*/}"
+done <<'HOTFIXES'
+b9e339b048a51da543d70d286445594d6ed58af343cb2ac7a0acaa139d8ead3a dlg/01270Murgo.dlg
+45880b7b4210a330523608c789c25f822b9969921f03b20afd09144f7bb111c0 maps/Arcanum1-024-fixed/110662517971.sec
+591f86dd5eb18422fd52b38532cf119321fcf3c9e5ff5c307cae5f8a98afcafd maps/Arcanum1-024-fixed/110729626835.sec
+8f5522245e19b4a947207ea3d964a4c3c1e0eb3d7ec26bb9a8368537299bc919 maps/Arcanum1-024-fixed/110729626836.sec
+b79c5afddc9106f418808a8fda52d59b23cb45038b296676164dd883d0c7d5ba maps/Arcanum1-024-fixed/110796735699.sec
+0fb22127bba2c4282e0eb4d785fd2e65e5d2b130e477bdd7ac61302bb81dd4ac maps/Arcanum1-024-fixed/122473678404.sec
+HOTFIXES
+
 # An installer can come in several parts, so the container sees its whole folder.
 game=$(absolute "$game") uap=$(absolute "$uap")
 if [ -d "$game" ]; then game_folder=$game installer=''; else game_folder=$(dirname "$game") installer=$(basename "$game"); fi
@@ -56,7 +71,7 @@ trap 'rm -rf "$making"' EXIT
 docker run --rm --init --platform linux/arm64 --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$game_folder:/game:ro" -v "$uap:/uap.exe:ro" -v "$downloads:/downloads:ro" \
   -v "$here:/repo:ro" -v "$making:/card" \
-  "$image" bash /repo/kit/assemble "$installer"
+  "$image" bash /repo/kit/assemble "$installer" "/downloads/uap-$revision"
 
 chmod 755 "$making"
 mv "$making" "$card"

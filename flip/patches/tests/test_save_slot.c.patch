@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-28
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
-index fd50f605b00fbd393b7e528ede2b277f4fb0bf37..50db125d803d8278c5c67ff2605e93d83aad0249 100644
+index 6c719e4117f91fad99d231b7514ca1a9ccead679..c11070d61ba0a72319ed555c5af264b7b6271a4f 100644
 --- a/tests/test_save_slot.c
 +++ b/tests/test_save_slot.c
 @@ -1,6 +1,7 @@
@@ -14,7 +14,7 @@ index fd50f605b00fbd393b7e528ede2b277f4fb0bf37..50db125d803d8278c5c67ff2605e93d8
  #include "game/gamelib.h"
  #include "game/save_transaction.h"
  
-@@ -998,10 +999,142 @@ TEST(a_new_save_never_takes_a_number_that_is_used)
+@@ -1011,10 +1012,142 @@ TEST(a_new_save_never_takes_a_number_that_is_used)
      end();
  }
  

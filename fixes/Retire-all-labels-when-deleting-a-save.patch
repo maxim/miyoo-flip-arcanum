@@ -113,10 +113,10 @@ index 37598bf94a34f2b3b632fea18e55ba2d7b03f085..7a0cb1e9d0ea4f6a2a28fdedf13a6d22
  
      return true;
 diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
-index 8b4230793a9e3ff940c3cfabfab98fec3ce288f6..7a731a140db2ba647203f3d1222202bf437d9219 100644
+index 711681b8505cab8518e3a493608fc2e09802a397..6a7084f56b81d36cd8b98bbf531a688b6e5715bd 100644
 --- a/tests/test_save_slot.c
 +++ b/tests/test_save_slot.c
-@@ -415,6 +415,31 @@ TEST(exact_slot_resolution_uses_the_newest_label_within_the_requested_slot)
+@@ -428,6 +428,31 @@ TEST(exact_slot_resolution_uses_the_newest_label_within_the_requested_slot)
      slot_name = "Slot0001";
  }
  
@@ -148,7 +148,7 @@ index 8b4230793a9e3ff940c3cfabfab98fec3ce288f6..7a731a140db2ba647203f3d1222202bf
  TEST(partial_cleanup_never_rolls_back_a_committed_generation)
  {
      begin(true);
-@@ -932,6 +957,7 @@ void test_save_slot_suite(void)
+@@ -945,6 +970,7 @@ void test_save_slot_suite(void)
      RUN(overwriting_an_imported_slot_retires_every_old_valid_label);
      RUN(clean_commit_preserves_slot_names_and_loadable_archives);
      RUN(exact_slot_resolution_uses_the_newest_label_within_the_requested_slot);

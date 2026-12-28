@@ -75,10 +75,10 @@ index f1c4871390a22f2a84f4678dfa035bb7146dd057..7a0b52954663fda2205768092cea9574
              }
          } else {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 2b97a0062b4d79a6f45d26469d4d2758eb7dc45e..0add365283925d305dd6370e3e2074b2dc32379b 100644
+index be9e923be2297943b202441128e51205e5a61c01..0c0a589073c2c5b188e1adc7bee1d859e12c160d 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -147,6 +147,7 @@ target_sources(arcanum-tests PRIVATE
+@@ -149,6 +149,7 @@ target_sources(arcanum-tests PRIVATE
      "test_dialog_options.c"
      "test_out_of_range_lines.c"
      "test_eye_candy_sound.c"
@@ -86,7 +86,7 @@ index 2b97a0062b4d79a6f45d26469d4d2758eb7dc45e..0add365283925d305dd6370e3e2074b2
      "test_interrupted_cast.c"
      "test_body_spell_turn_end.c"
      "test_aptitude_balance.c"
-@@ -1315,6 +1316,10 @@ target_link_options(arcanum-tests PRIVATE
+@@ -1324,6 +1325,10 @@ target_link_options(arcanum-tests PRIVATE
      # test_script: a create-object with no room, a fade-and-teleport's movie
      # (porting bugs #382, #386); and a harness object given a location.
      "-Wl,--wrap=target_find_displacement_loc"
@@ -276,10 +276,10 @@ index 0000000000000000000000000000000000000000..9da25fc3f0a958cd28c12a48c49c454d
 +    RUN(a_thing_that_is_not_paid_for_goes_back_to_its_place);
 +}
 diff --git a/tests/tests_main.c b/tests/tests_main.c
-index 4fd65e877527c963a2d85328709fd1b342483f3f..d7a792ea3fb95d7d0af4218022078f316d4a051c 100644
+index 4bec4a95f90d4fc6828ff9301b52d399307135f9..6447cf0a0d391f293b60b6a12a28e477510c31cf 100644
 --- a/tests/tests_main.c
 +++ b/tests/tests_main.c
-@@ -137,6 +137,7 @@ void test_area_suite(void);
+@@ -139,6 +139,7 @@ void test_area_suite(void);
  void test_provenance_suite(void);
  #if ARCANUM_TESTS_GNU_LINK
  void test_eye_candy_sound_suite(void);
@@ -287,7 +287,7 @@ index 4fd65e877527c963a2d85328709fd1b342483f3f..d7a792ea3fb95d7d0af4218022078f31
  #endif
  
  int main(void)
-@@ -269,6 +270,7 @@ int main(void)
+@@ -273,6 +274,7 @@ int main(void)
      test_fatigue_suite();
  #if ARCANUM_TESTS_GNU_LINK
      test_eye_candy_sound_suite();

@@ -1,0 +1,31 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-28
+Subject: Changes for the Miyoo Flip
+
+diff --git a/tests/test_light_sectors.c b/tests/test_light_sectors.c
+index 235f69c7314f9c863ebfb2281bec61c53bedc29a..142b5931859258c85089d023b3707325b1bffea1 100644
+--- a/tests/test_light_sectors.c
++++ b/tests/test_light_sectors.c
+@@ -12,6 +12,7 @@ extern IsoInvalidateRectFunc* light_iso_window_invalidate_rect;
+ extern void light_anchor_xy(int64_t sx, int64_t sy, int64_t* x, int64_t* y);
+ extern unsigned int sector_cache_size;
+ extern bool test_obj_find_move_off;
++void test_trade_without_world(bool active);
+ 
+ static void check_map_edge(void)
+ {
+@@ -131,12 +132,14 @@ void check_light_sectors(void)
+         return;
+     }
+     light_iso_window_invalidate_rect = ignore_redraw;
++    test_trade_without_world(true);
+     if (sector_lock(1, &first)) {
+         check_object_lights(first);
+         CHECK(sector_unlock(1));
+     } else {
+         CHECK(false);
+     }
++    test_trade_without_world(false);
+     light_iso_window_invalidate_rect = saved;
+     object_flush();
+     sector_reset();

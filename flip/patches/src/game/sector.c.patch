@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-28
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/sector.c b/src/game/sector.c
-index 06cbd8a6f14853b1402eadc1c8b9a809ba4d648a..f0f5457d5fc4549032d438b467359b5250c33573 100755
+index b74ce11ff420ce3bfe9e206fff91e5373748646f..5b540101d6021c9e452273af0302db6aa0a8ec1b 100755
 --- a/src/game/sector.c
 +++ b/src/game/sector.c
 @@ -3,6 +3,7 @@
@@ -22,7 +22,7 @@ index 06cbd8a6f14853b1402eadc1c8b9a809ba4d648a..f0f5457d5fc4549032d438b467359b52
  static void sector_validate_editor(const char* section);
  static bool sector_cache_find_by_id(int64_t id, int* index_ptr);
  static bool sector_cache_find_unused(unsigned int* index_ptr);
-@@ -1590,7 +1592,7 @@ bool sector_load_game(int64_t id, Sector* sector)
+@@ -1593,7 +1595,7 @@ bool sector_load_game(int64_t id, Sector* sector)
          }
      }
  
@@ -31,7 +31,7 @@ index 06cbd8a6f14853b1402eadc1c8b9a809ba4d648a..f0f5457d5fc4549032d438b467359b52
      if (!generated) {
          li_update();
          sec_stream = tig_file_fopen(sec_path, "rb");
-@@ -1815,7 +1817,7 @@ bool sector_load_game(int64_t id, Sector* sector)
+@@ -1818,7 +1820,7 @@ bool sector_load_game(int64_t id, Sector* sector)
          }
      }
  
@@ -40,7 +40,7 @@ index 06cbd8a6f14853b1402eadc1c8b9a809ba4d648a..f0f5457d5fc4549032d438b467359b52
      li_update();
      objlist_fold(&(sector->objects), id, datetime_is_at_least_milliseconds(&(sector->datetime), 3000));
      li_update();
-@@ -2077,7 +2079,7 @@ bool sector_save_game(Sector* sector)
+@@ -2080,7 +2082,7 @@ bool sector_save_game(Sector* sector)
          // FIX (porting bug #193): the post-save validation runs whether or
          // not anything was written (0x4D2750 calls it outside the flags
          // block); CE returned before it.
@@ -49,7 +49,7 @@ index 06cbd8a6f14853b1402eadc1c8b9a809ba4d648a..f0f5457d5fc4549032d438b467359b52
          return true;
      }
  
-@@ -2198,7 +2200,7 @@ bool sector_save_game(Sector* sector)
+@@ -2201,7 +2203,7 @@ bool sector_save_game(Sector* sector)
          tig_file_remove(path);
          return false;
      }
@@ -58,7 +58,7 @@ index 06cbd8a6f14853b1402eadc1c8b9a809ba4d648a..f0f5457d5fc4549032d438b467359b52
  
      return true;
  }
-@@ -2212,6 +2214,15 @@ void sector_validate_game(const char* section)
+@@ -2215,6 +2217,15 @@ void sector_validate_game(const char* section)
      }
  }
  

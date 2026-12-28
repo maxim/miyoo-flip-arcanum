@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-28
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/script.c b/src/game/script.c
-index 1746e4d427b642c6c1c8f3d657d638324df7d992..1f413d1f7caec33e28012dfafdcb9296105f7a2f 100755
+index bfb21fca68fc26455982e13ce0cc4935b9aa4d23..bdb00daf2b026924fa9e9b23dca2430097bb15c7 100755
 --- a/src/game/script.c
 +++ b/src/game/script.c
 @@ -2,6 +2,7 @@
@@ -40,7 +40,7 @@ index 1746e4d427b642c6c1c8f3d657d638324df7d992..1f413d1f7caec33e28012dfafdcb9296
          }
          return NEXT;
      }
-@@ -4425,3 +4427,58 @@ void script_play_explosion_fx(int64_t obj)
+@@ -4427,3 +4429,58 @@ void script_play_explosion_fx(int64_t obj)
  {
      script_fx_play(obj, 55);
  }

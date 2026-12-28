@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-28
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/item.c b/src/game/item.c
-index 7cb54ff710bd989060c8a6d32b53bb656bdbbf55..118c3f2af14a75fb7097a0690532e308997c8a80 100644
+index 552ca1a569eb031e0ba1e87134d67d115437c7cd..55f7b05c553ca3e9378336425e7b1b194bebb958 100644
 --- a/src/game/item.c
 +++ b/src/game/item.c
 @@ -2,6 +2,7 @@
@@ -44,7 +44,7 @@ index 7cb54ff710bd989060c8a6d32b53bb656bdbbf55..118c3f2af14a75fb7097a0690532e308
  // 0x461810
  bool item_transfer_ex(int64_t item_obj, int64_t critter_obj, int inventory_location)
  {
-@@ -2871,7 +2878,7 @@ bool item_gold_transfer(int64_t from_obj, int64_t to_obj, int qty, int64_t gold_
+@@ -2875,7 +2882,7 @@ bool item_gold_transfer(int64_t from_obj, int64_t to_obj, int qty, int64_t gold_
                  return false;
              }
              if (from_obj == OBJ_HANDLE_NULL) {
@@ -53,7 +53,7 @@ index 7cb54ff710bd989060c8a6d32b53bb656bdbbf55..118c3f2af14a75fb7097a0690532e308
              } else if (!item_transfer(created, to_obj)) {
                  object_destroy(created);
                  return false;
-@@ -4363,13 +4370,178 @@ bool item_inventory_slots_has_room_for(int64_t item_obj, int64_t parent_obj, int
+@@ -4367,13 +4374,178 @@ bool item_inventory_slots_has_room_for(int64_t item_obj, int64_t parent_obj, int
      return true;
  }
  
@@ -236,7 +236,7 @@ index 7cb54ff710bd989060c8a6d32b53bb656bdbbf55..118c3f2af14a75fb7097a0690532e308
  }
  
  // 0x466510
-@@ -4399,7 +4571,8 @@ int item_check_insert(int64_t item_obj, int64_t parent_obj, int* inventory_locat
+@@ -4403,7 +4575,8 @@ int item_check_insert(int64_t item_obj, int64_t parent_obj, int* inventory_locat
          inventory_location = 0;
      } else {
          if (inventory_location == -1) {
@@ -246,7 +246,7 @@ index 7cb54ff710bd989060c8a6d32b53bb656bdbbf55..118c3f2af14a75fb7097a0690532e308
              if (inventory_location == -1) {
                  return ITEM_CANNOT_NO_ROOM;
              }
-@@ -4726,86 +4899,17 @@ bool item_insert_into_junk_pile(int64_t obj, int64_t loc)
+@@ -4730,86 +4903,17 @@ bool item_insert_into_junk_pile(int64_t obj, int64_t loc)
  // 0x4670A0
  void item_arrange_inventory(int64_t parent_obj, bool vertical)
  {
@@ -338,7 +338,7 @@ index 7cb54ff710bd989060c8a6d32b53bb656bdbbf55..118c3f2af14a75fb7097a0690532e308
  }
  
  // 0x4673B0
-@@ -4861,6 +4965,7 @@ bool item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc
+@@ -4865,6 +4969,7 @@ bool item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc
          return true;
      }
  

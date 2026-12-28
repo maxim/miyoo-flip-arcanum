@@ -32,3 +32,8 @@ Consume-clicks-that-open-a-portrait-menu.patch
 Only-confirm-a-successful-quicksave.patch
 Stop-restocking-when-the-coins-cannot-move.patch
 Create-dropped-gold-before-debiting-it.patch
+Release-sectors-after-empty-script-searches.patch
+Keep-the-shop-s-original-restock-deadline.patch
+Reuse-missing-art-and-bound-clipped-sprite-reads.patch
+Keep-moved-lights-out-of-stale-sector-lists.patch
+Let-Black-Root-s-mayor-recognize-dead-guards.patch

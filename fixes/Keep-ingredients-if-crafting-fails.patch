@@ -89,10 +89,10 @@ index 0690821515d5d7918f5de78ed293b23acae2594b..2d8f6cced61cd97bc4bc3e642abec06d
  
      ui_schematic_feedback(true, primary_obj, secondary_obj);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 6c84287b72d54df07b0eac547762ed7b6ce86d2a..aff987d19373c2c44b982f06776f0de62cc6dc10 100644
+index 8b2f0b38eb31250f886b5bd969c0c2c3358a6fed..d6ec0452e981701393e49c642a333476cfbc3bc8 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1291,6 +1291,7 @@ target_link_options(arcanum-tests PRIVATE
+@@ -1300,6 +1300,7 @@ target_link_options(arcanum-tests PRIVATE
      "-Wl,--wrap=tig_video_buffer_save_to_bmp"
      "-Wl,--wrap=tig_video_buffer_load_from_bmp"
      "-Wl,--wrap=light_obj_grayscale_get"

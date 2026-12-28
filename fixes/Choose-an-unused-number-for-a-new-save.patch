@@ -158,10 +158,10 @@ index 59c81b7d1de29624f6f463219437a5bca283c14e..37598bf94a34f2b3b632fea18e55ba2d
  
      mainmenu_ui_close_game_screens();
 diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
-index 42fd07a694d9527eb3f1d841621bead2cac61ec6..8b4230793a9e3ff940c3cfabfab98fec3ce288f6 100644
+index 5d3789200b3571ede07c92a93a754119a4b4cd69..711681b8505cab8518e3a493608fc2e09802a397 100644
 --- a/tests/test_save_slot.c
 +++ b/tests/test_save_slot.c
-@@ -896,8 +896,32 @@ TEST(overwriting_an_imported_slot_retires_every_old_valid_label)
+@@ -909,8 +909,32 @@ TEST(overwriting_an_imported_slot_retires_every_old_valid_label)
      end();
  }
  

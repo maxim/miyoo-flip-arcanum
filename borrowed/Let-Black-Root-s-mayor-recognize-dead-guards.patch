@@ -1,0 +1,490 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Mon, 28 Dec 2026 11:19:05 -0500
+Subject: [PATCH] =?UTF-8?q?Let=20Black=20Root=E2=80=99s=20mayor=20recogniz?=
+ =?UTF-8?q?e=20dead=20guards?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+One guard counted inspections instead of deaths. Repair that slot
+and check all six guards, including destroyed bodies in old saves.
+Keep the other dialogue requirements for all five replies, including
+the one available only with low intelligence.
+
+Based on Vsevolod Lahutin (xojltoh), Sustainable Use License 1.0:
+https://github.com/adraenor/arcanum-modern/pull/186
+https://github.com/adraenor/arcanum-modern/commit/e94a41a3
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8cb289a63f2c3dff679b0390a5f3ee506c789372..b16726610ad731e11313cb3e447f98877b28f036 100755
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -65,6 +65,8 @@ set(SRCS
+     "src/game/area.h"
+     "src/game/background.c"
+     "src/game/background.h"
++    "src/game/blackroot.c"
++    "src/game/blackroot.h"
+     "src/game/bless.c"
+     "src/game/bless.h"
+     "src/game/brightness.c"
+diff --git a/src/game/blackroot.c b/src/game/blackroot.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c0f3b761879beba4c88df279d9cadcdec8d7439
+--- /dev/null
++++ b/src/game/blackroot.c
+@@ -0,0 +1,127 @@
++// Flip, from xojltoh e94a41a3 (Arcanum Modern #186): examining a guard
++// could count as killing him, permanently blocking the mayor's tax dialogue.
++#include "game/blackroot.h"
++
++#include <stdio.h>
++#include <string.h>
++
++#include "game/critter.h"
++#include "game/gamelib.h"
++#include "game/obj.h"
++#include "game/obj_pool.h"
++#include "game/script.h"
++
++// The six mobiles with script 1018 in Arcanum1-024-fixed. Their permanent
++// IDs survive both a save and the removal of a decayed body (mobile.des).
++static const char* const guards[] = {
++    "G_066F5793_5858_4B8F_8224_93749C152914",
++    "G_3BC6454E_E793_4DA3_9B88_C3C1332C37CE",
++    "G_6C3E00C6_FC8E_47A8_9324_00075BEB80F4",
++    "G_A13473DB_9297_494F_8061_DD2C403CD2EB",
++    "G_B90C5F2C_5F80_4F61_9EA8_DECE5873078C",
++    "G_DE92AC0D_1BA2_47DF_B4E5_1319FDE6439D",
++};
++
++void blackroot_repair_guard(void)
++{
++    ObjectID id;
++    if (strcmp(gamelib_current_module_name_get(), "Arcanum") != 0
++        || !objid_id_from_str(&id, guards[0])) {
++        return;
++    }
++
++    int64_t guard = obj_pool_perm_lookup(id);
++    if (guard == OBJ_HANDLE_NULL || obj_field_int32_get(guard, OBJ_F_TYPE) != OBJ_TYPE_NPC
++        || !objid_is_equal(obj_field_oid_get(guard, OBJ_F_PROTOTYPE_HANDLE), objid_create_a(17098))) {
++        return;
++    }
++
++    Script examine;
++    Script dying;
++    obj_arrayfield_script_get(guard, OBJ_F_SCRIPTS_IDX, SAP_EXAMINE, &examine);
++    obj_arrayfield_script_get(guard, OBJ_F_SCRIPTS_IDX, SAP_DYING, &dying);
++    if (examine.num == 1018 && dying.num == 0) {
++        obj_arrayfield_script_set(guard, OBJ_F_SCRIPTS_IDX, SAP_DYING, &examine);
++        memset(&examine, 0, sizeof(examine));
++        obj_arrayfield_script_set(guard, OBJ_F_SCRIPTS_IDX, SAP_EXAMINE, &examine);
++    }
++}
++
++// Keep the original evaluator for everything except the final equality.
++// As well as the four ordinary replies, low INT has its own route to 380.
++bool blackroot_guard_reply(int script, int line, int target, const char* conditions, char* rest, size_t size)
++{
++    static const char test[] = "gv 1003 6";
++    if (script != 1009 || conditions == NULL
++        || !((target == 200 && (line == 10 || line == 32 || line == 479 || line == 499))
++            || (target == 380 && line == 363))
++        || strcmp(gamelib_current_module_name_get(), "Arcanum") != 0) {
++        return false;
++    }
++
++    size_t length = strlen(conditions);
++    if (length < sizeof(test) - 1) {
++        return false;
++    }
++    size_t prefix = length - (sizeof(test) - 1);
++    if (strcmp(conditions + prefix, test) != 0) {
++        return false;
++    }
++    if (prefix != 0) {
++        if (prefix < 2 || strncmp(conditions + prefix - 2, ", ", 2) != 0) {
++            return false;
++        }
++        prefix -= 2;
++    }
++    if (prefix >= size) {
++        return false;
++    }
++    memcpy(rest, conditions, prefix);
++    rest[prefix] = '\0';
++    return true;
++}
++
++bool blackroot_guards_dead(const char* save_path)
++{
++    ObjectID missing[SDL_arraysize(guards)];
++    size_t count = 0;
++    for (size_t i = 0; i < SDL_arraysize(guards); i++) {
++        ObjectID id;
++        if (!objid_id_from_str(&id, guards[i])) {
++            return false;
++        }
++        int64_t guard = obj_pool_perm_lookup(id);
++        if (guard == OBJ_HANDLE_NULL) {
++            missing[count++] = id;
++        } else if (obj_field_int32_get(guard, OBJ_F_TYPE) != OBJ_TYPE_NPC
++            || (!(obj_field_int32_get(guard, OBJ_F_FLAGS) & OF_DESTROYED) && !critter_is_dead(guard))) {
++            return false;
++        }
++    }
++    if (count == 0) {
++        return true;
++    }
++
++    // After a reload the pool no longer contains destroyed mobiles. Require
++    // evidence for each missing guard, not just a lack of living guards.
++    char path[TIG_MAX_PATH];
++    if (save_path == NULL || *save_path == '\0'
++        || snprintf(path, sizeof(path), "%s\\mobile.des", save_path) >= (int)sizeof(path)) {
++        return false;
++    }
++    TigFile* stream = tig_file_fopen(path, "rb");
++    if (stream == NULL) {
++        return false;
++    }
++    ObjectID id;
++    while (count > 0 && tig_file_fread(&id, sizeof(id), 1, stream) == 1) {
++        for (size_t i = 0; i < count; i++) {
++            if (objid_is_equal(id, missing[i])) {
++                missing[i] = missing[--count];
++                break;
++            }
++        }
++    }
++    tig_file_fclose(stream);
++    return count == 0;
++}
+diff --git a/src/game/blackroot.h b/src/game/blackroot.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2ef62fccb829a6a33f51ca9b581e6009abf22e3
+--- /dev/null
++++ b/src/game/blackroot.h
+@@ -0,0 +1,11 @@
++#ifndef ARCANUM_GAME_BLACKROOT_H_
++#define ARCANUM_GAME_BLACKROOT_H_
++
++#include <stdbool.h>
++#include <stddef.h>
++
++void blackroot_repair_guard(void);
++bool blackroot_guard_reply(int script, int line, int target, const char* conditions, char* rest, size_t size);
++bool blackroot_guards_dead(const char* save_path);
++
++#endif /* ARCANUM_GAME_BLACKROOT_H_ */
+diff --git a/src/game/dialog.c b/src/game/dialog.c
+index 96c4cc1ef8f4e7fa874429b84c676c38bbc1f2a5..97321c38c36da26832fa43ac6640d42dd8153091 100755
+--- a/src/game/dialog.c
++++ b/src/game/dialog.c
+@@ -8,9 +8,11 @@
+ #include "game/ai.h"
+ #include "game/anim.h"
+ #include "game/area.h"
++#include "game/blackroot.h"
+ #include "game/critter.h"
+ #include "game/item.h"
+ #include "game/magictech.h"
++#include "game/map.h"
+ #include "game/mes.h"
+ #include "game/newspaper.h"
+ #include "game/player.h"
+@@ -1428,6 +1430,14 @@ static bool dialog_option_qualifies(DialogState* a1, DialogFileEntry* entry,
+         return false;
+     }
+ 
++    // Flip, from xojltoh e94a41a3: old saves can have any guard count, even 6 with guards alive.
++    char rest[128];
++    if (blackroot_guard_reply(a1->script_num, entry->num, entry->response_val, entry->conditions, rest, sizeof(rest))) {
++        char* save_path;
++        map_paths(NULL, &save_path);
++        return dialog_check_conditions(a1, rest) && blackroot_guards_dead(save_path);
++    }
++
+     return entry->conditions == NULL || dialog_check_conditions(a1, entry->conditions);
+ }
+ 
+diff --git a/src/game/map.c b/src/game/map.c
+index d59a7464f2f5858ac2e27c821d3b7f551654db90..b5cf3640860c8c72c21758e1ead42fd6e3a932c1 100755
+--- a/src/game/map.c
++++ b/src/game/map.c
+@@ -3,6 +3,7 @@
+ #include <stdio.h>
+ 
+ #include "game/anim.h"
++#include "game/blackroot.h"
+ #include "game/ce_mods.h"
+ #include "game/critter.h"
+ #include "game/description.h"
+@@ -731,6 +732,8 @@ bool map_open(const char* base_path, const char* save_path, bool a3)
+     tig_debug_printf("map_open: map_load_postprocess()...");
+     tig_timer_now(&timestamp);
+     map_load_postprocess();
++    // Flip, from xojltoh e94a41a3: repair the death script after applying saved changes.
++    if (!map_editor) blackroot_repair_guard();
+     duration = tig_timer_elapsed(timestamp);
+     tig_debug_printf("done.  Time (ms): %d\n", duration);
+ 
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 5eb6ae3ccd7b1f7ca9338458cad65d08353e5b31..c90f7144ea21ac9a12aa41b15108008cad3658ed 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -143,6 +143,7 @@ target_sources(arcanum-tests PRIVATE
+     "test_turn_reached.c"
+     "test_compare_fixes.c"
+     "test_imports.c"
++    "test_blackroot.c"
+     "test_dialog_conditions.c"
+     "test_dialog_options.c"
+     "test_out_of_range_lines.c"
+diff --git a/tests/test_blackroot.c b/tests/test_blackroot.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7157499dbc8f10f64b40ce9f806ca54bb9bef60
+--- /dev/null
++++ b/tests/test_blackroot.c
+@@ -0,0 +1,219 @@
++// Flip, from xojltoh e94a41a3: reproduce the bad attachment and the
++// mayor's choices with an old save's counter, without any game assets.
++#include "game/blackroot.h"
++#include "game/dialog.h"
++#include "game/gamelib.h"
++#include "game/obj.h"
++#include "game/quest.h"
++#include "game/script.h"
++#include "game/stat.h"
++
++#include "obj_harness.h"
++#include "test_harness.h"
++
++extern bool test_obj_find_move_off;
++extern int* script_global_vars;
++int dialog_collect_pc_options(DialogState* state, int* out);
++
++static const char* const mobiles[] = {
++    "G_066f5793_5858_4b8f_8224_93749c152914",
++    "G_3bc6454e_e793_4da3_9b88_c3c1332c37ce",
++    "G_6c3e00c6_fc8e_47a8_9324_00075beb80f4",
++    "G_a13473db_9297_494f_8061_dd2c403cd2eb",
++    "G_b90c5f2c_5f80_4f61_9ea8_dece5873078c",
++    "G_de92ac0d_1ba2_47df_b4e5_1319fde6439d",
++};
++
++static int64_t make_guard(int64_t proto, int index)
++{
++    ObjectID id;
++    int64_t guard;
++    CHECK(objid_id_from_str(&id, mobiles[index]));
++    test_obj_find_move_off = true;
++    obj_create_inst_with_oid(proto, 1, id, &guard);
++    test_obj_find_move_off = false;
++    Script death = { { 7, 23 }, 1018 };
++    obj_arrayfield_script_set(guard, OBJ_F_SCRIPTS_IDX, index == 0 ? SAP_EXAMINE : SAP_DYING, &death);
++    return guard;
++}
++
++TEST(only_the_misplaced_script_moves_and_only_once)
++{
++    int64_t proto = obj_harness_create_proto(OBJ_TYPE_NPC);
++    obj_assign_perm_id_a(proto, 17098);
++    int64_t guard = make_guard(proto, 0);
++    Script script;
++    obj_difs_clear(guard);
++    gamelib_current_mode_name_set("Vormantown");
++    blackroot_repair_guard();
++    gamelib_current_mode_name_set("Arcanum");
++    CHECK(!obj_is_modified(guard));
++
++    blackroot_repair_guard();
++    CHECK(obj_is_modified(guard));
++    obj_arrayfield_script_get(guard, OBJ_F_SCRIPTS_IDX, SAP_EXAMINE, &script);
++    CHECK_INT(script.num, 0);
++    CHECK_INT(script.hdr.flags, 0);
++    obj_arrayfield_script_get(guard, OBJ_F_SCRIPTS_IDX, SAP_DYING, &script);
++    CHECK_INT(script.num, 1018);
++    CHECK_INT(script.hdr.flags, 7);
++    CHECK_INT(script.hdr.counters, 23);
++    obj_difs_clear(guard);
++    blackroot_repair_guard();
++    CHECK(!obj_is_modified(guard));
++
++    // A mod has already assigned its own death script.
++    obj_arrayfield_script_set(guard, OBJ_F_SCRIPTS_IDX, SAP_EXAMINE, &script);
++    script.num = 1234;
++    obj_arrayfield_script_set(guard, OBJ_F_SCRIPTS_IDX, SAP_DYING, &script);
++    obj_difs_clear(guard);
++    blackroot_repair_guard();
++    CHECK(!obj_is_modified(guard));
++    obj_harness_destroy(guard);
++
++    obj_assign_perm_id_a(proto, 17099);
++    guard = make_guard(proto, 0);
++    obj_difs_clear(guard);
++    blackroot_repair_guard();
++    CHECK(!obj_is_modified(guard));
++    obj_harness_destroy(guard);
++    obj_harness_destroy(proto);
++}
++
++static int offered(DialogState* state, int node)
++{
++    int out[5];
++    state->status_num = node;
++    int count = dialog_collect_pc_options(state, out);
++    CHECK(count <= 1);
++    return count == 1 ? out[0] : 0;
++}
++
++TEST(the_mayor_checks_the_guards_not_the_old_counter)
++{
++    const char* path = "./arcanum_test_blackroot.dlg";
++    FILE* file = fopen(path, "wb");
++    CHECK(file != NULL);
++    if (!file) return;
++    fputs("{1}{A}{}{}{}{}{}\r\n"
++          "{10}{a}{}{5}{qb1000 3, gv 1003 6}{200}{}\r\n"
++          "{30}{B}{}{}{}{}{}\r\n"
++          "{32}{b}{}{5}{gv 1003 6}{200}{}\r\n"
++          "{360}{C}{}{}{}{}{}\r\n"
++          "{363}{c}{}{-4}{gv 1003 6}{380}{}\r\n"
++          "{470}{D}{}{}{}{}{}\r\n"
++          "{479}{d}{}{5}{lf5 0, qb1000 3, gv 1003 6}{200}{}\r\n"
++          "{490}{E}{}{}{}{}{}\r\n"
++          "{499}{e}{}{5}{lf5 0, qb1000 3, gv 1003 6}{200}{}\r\n"
++          "{500}{F}{}{}{}{}{}\r\n"
++          "{501}{f}{}{5}{gv 1003 6}{200}{}\r\n", file);
++    fclose(file);
++    DialogState state = { 0 };
++    bool loaded = dialog_load(path, &state.dlg);
++    remove(path);
++    CHECK(loaded);
++    if (!loaded) return;
++
++    int vars[MAX_GLOBAL_VARS] = { 0 };
++    int* old_vars = script_global_vars;
++    script_global_vars = vars;
++    state.script_num = 1009;
++    state.pc_obj = obj_harness_create_proto(OBJ_TYPE_PC);
++    state.npc_obj = obj_harness_create_proto(OBJ_TYPE_NPC);
++    obj_arrayfield_int32_set(state.pc_obj, OBJ_F_CRITTER_STAT_BASE_IDX, STAT_INTELLIGENCE, 10);
++    Script mayor = { { 0, 0 }, 1009 };
++    obj_arrayfield_script_set(state.npc_obj, OBJ_F_SCRIPTS_IDX, SAP_DIALOG, &mayor);
++
++    script_global_var_set(1003, 6);
++    CHECK_INT(offered(&state, 30), 0); // No evidence of any guards.
++    int64_t proto = obj_harness_create_proto(OBJ_TYPE_NPC);
++    obj_field_int32_set(proto, OBJ_F_HP_PTS, 10);
++    int64_t guards[6];
++    for (int i = 0; i < 6; i++) {
++        guards[i] = make_guard(proto, i);
++        if (i != 0) obj_field_int32_set(guards[i], OBJ_F_HP_DAMAGE, 10000);
++    }
++    CHECK_INT(offered(&state, 30), 0); // Examined six times but still alive.
++    CHECK_INT(offered(&state, 500), 501); // Unrelated line.
++    state.script_num = 1010;
++    CHECK_INT(offered(&state, 30), 32);
++    state.script_num = 1009;
++    gamelib_current_mode_name_set("Vormantown");
++    CHECK_INT(offered(&state, 30), 32);
++    gamelib_current_mode_name_set("Arcanum");
++
++    obj_field_int32_set(guards[0], OBJ_F_HP_DAMAGE, 10000);
++    script_global_var_set(1003, 125);
++    CHECK_INT(offered(&state, 1), 10);
++    CHECK_INT(offered(&state, 30), 32);
++    CHECK_INT(offered(&state, 470), 479);
++    CHECK_INT(offered(&state, 490), 499);
++    CHECK_INT(offered(&state, 500), 0);
++    CHECK_INT(script_global_var_get(1003), 125);
++
++    script_local_flag_set(state.npc_obj, SAP_DIALOG, 5, 1);
++    CHECK_INT(offered(&state, 470), 0);
++    PcQuestState quest = { 0 };
++    quest.state = QUEST_STATE_COMPLETED;
++    obj_arrayfield_pc_quest_set(state.pc_obj, OBJ_F_PC_QUEST_IDX, 1000, &quest);
++    CHECK_INT(offered(&state, 1), 0);
++    CHECK_INT(offered(&state, 360), 0);
++    obj_arrayfield_int32_set(state.pc_obj, OBJ_F_CRITTER_STAT_BASE_IDX, STAT_INTELLIGENCE, 3);
++    script_global_var_set(1003, 5);
++    CHECK_INT(offered(&state, 360), 363);
++    obj_field_int32_set(guards[5], OBJ_F_HP_DAMAGE, 0);
++    CHECK_INT(offered(&state, 360), 0);
++    obj_field_int32_set(guards[5], OBJ_F_FLAGS, OF_DESTROYED);
++    CHECK_INT(offered(&state, 360), 363);
++
++    for (int i = 0; i < 6; i++) obj_harness_destroy(guards[i]);
++    obj_harness_destroy(proto);
++    obj_harness_destroy(state.npc_obj);
++    obj_harness_destroy(state.pc_obj);
++    script_global_vars = old_vars;
++    dialog_unload(state.dlg);
++}
++
++TEST(modified_replies_keep_native_conditions)
++{
++    char rest[128];
++    CHECK(!blackroot_guard_reply(1009, 32, 380, "gv 1003 6", rest, sizeof(rest)));
++    CHECK(!blackroot_guard_reply(1009, 32, 200, "gv 1003 60", rest, sizeof(rest)));
++    CHECK(!blackroot_guard_reply(1009, 32, 200, "xgv 1003 6", rest, sizeof(rest)));
++    CHECK(!blackroot_guard_reply(1009, 32, 200, "gv 1003 6, qb1000 3", rest, sizeof(rest)));
++    CHECK(!blackroot_guard_reply(1009, 10, 200, "qb1000 3, gv 1003 6", rest, 4));
++}
++
++TEST(decayed_guards_need_distinct_destruction_records_after_reload)
++{
++    const char* dir = "./arcanum_test_blackroot";
++    const char* path = "./arcanum_test_blackroot/mobile.des";
++    tig_file_mkdir(dir);
++    ObjectID ids[6];
++    for (int i = 0; i < 6; i++) CHECK(objid_id_from_str(&ids[i], mobiles[i]));
++    FILE* file = fopen(path, "wb");
++    CHECK(file != NULL);
++    if (!file) return;
++    fwrite(ids, sizeof(ObjectID), 5, file);
++    fwrite(ids, sizeof(ObjectID), 1, file); // Older saves can repeat IDs.
++    fclose(file);
++    CHECK(!blackroot_guards_dead(dir));
++    file = fopen(path, "ab");
++    CHECK(file != NULL);
++    if (file) {
++        fwrite(&ids[5], sizeof(ObjectID), 1, file);
++        fclose(file);
++        CHECK(blackroot_guards_dead(dir));
++    }
++    remove(path);
++    remove(dir);
++}
++
++void test_blackroot_suite(void)
++{
++    CHECK(obj_harness_init());
++    RUN(only_the_misplaced_script_moves_and_only_once);
++    RUN(the_mayor_checks_the_guards_not_the_old_counter);
++    RUN(modified_replies_keep_native_conditions);
++    RUN(decayed_guards_need_distinct_destruction_records_after_reload);
++}
+diff --git a/tests/tests_main.c b/tests/tests_main.c
+index 2f42f2176bc5195710a776141f7df4c654ecb422..dece1747afe793a44d489940f0201916f1784bc5 100644
+--- a/tests/tests_main.c
++++ b/tests/tests_main.c
+@@ -105,6 +105,7 @@ void test_obj_id_suite(void);
+ void test_reaction_suite(void);
+ void test_effect_parse_suite(void);
+ #if ARCANUM_TESTS_GNU_LINK
++void test_blackroot_suite(void);
+ void test_dialog_conditions_suite(void);
+ void test_out_of_range_lines_suite(void);
+ #endif
+@@ -238,6 +239,7 @@ int main(void)
+     test_reaction_suite();
+     test_effect_parse_suite();
+ #if ARCANUM_TESTS_GNU_LINK
++    test_blackroot_suite();
+     test_dialog_conditions_suite();
+     test_out_of_range_lines_suite();
+ #endif

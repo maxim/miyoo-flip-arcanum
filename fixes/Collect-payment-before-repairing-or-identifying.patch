@@ -12,10 +12,10 @@ credit. Those cases need the separate transfer fix:
 Check both purses before transferring gold.
 
 diff --git a/src/game/item.c b/src/game/item.c
-index a5832557f6c1516b256ed9689fec979058e7636b..c6ce49f4515249edc7dc5a93b7080273212c2013 100644
+index 76b26313624869c1b26aae03e79ed7c304ac2ba6..c118038061cd368b8a550d10fdbc55d38765d354 100644
 --- a/src/game/item.c
 +++ b/src/game/item.c
-@@ -4846,7 +4846,8 @@ void item_error_msg(int64_t obj, int reason)
+@@ -4850,7 +4850,8 @@ void item_error_msg(int64_t obj, int reason)
  }
  
  // 0x467440
@@ -25,7 +25,7 @@ index a5832557f6c1516b256ed9689fec979058e7636b..c6ce49f4515249edc7dc5a93b7080273
  {
      unsigned int flags;
  
-@@ -4859,16 +4860,19 @@ void item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc
+@@ -4863,16 +4864,19 @@ void item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc
          mp_obj_to_oid(pc_obj, &(pkt.pc_oid));
          pkt.cost = cost;
          tig_net_send_app_all(&pkt, sizeof(pkt));
@@ -112,10 +112,10 @@ index 318f572d2def4f18623be78c30cadaf6bf95c8f1..6f423743ef26cd4a7f98641082b93b01
  void set_follower_skills(bool enabled);
  void skill_pick_best_follower(SkillInvocation* skill_invocation);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index fe3a67c3614e2137f1afa4a9e8d79211ed6917a2..6c84287b72d54df07b0eac547762ed7b6ce86d2a 100644
+index 707694a59daccf7702d1f580454e27c181aca2f2..8b2f0b38eb31250f886b5bd969c0c2c3358a6fed 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -150,6 +150,7 @@ target_sources(arcanum-tests PRIVATE
+@@ -152,6 +152,7 @@ target_sources(arcanum-tests PRIVATE
      "test_body_spell_turn_end.c"
      "test_aptitude_balance.c"
      "test_proto.c"
@@ -182,10 +182,10 @@ index 0000000000000000000000000000000000000000..982b6eb9ad8e0552db7cc68bafcdb541
 +    RUN(a_service_is_done_on_things_that_can_not_be_handed_over);
 +}
 diff --git a/tests/tests_main.c b/tests/tests_main.c
-index c84d040b0e0fa7511918f9c5ee7c7819265b9939..179265ae77b3a91d9e0ff127386ec4d7d95567fe 100644
+index dece1747afe793a44d489940f0201916f1784bc5..158d73b0ff9ccf85adb46cf9a27d1777dc04bb42 100644
 --- a/tests/tests_main.c
 +++ b/tests/tests_main.c
-@@ -128,6 +128,7 @@ void test_combat_order_suite(void);
+@@ -130,6 +130,7 @@ void test_combat_order_suite(void);
  void test_group_turn_suite(void);
  void test_turn_reached_suite(void);
  void test_proto_suite(void);
@@ -193,7 +193,7 @@ index c84d040b0e0fa7511918f9c5ee7c7819265b9939..179265ae77b3a91d9e0ff127386ec4d7
  void test_text_filter_suite(void);
  #endif
  void test_fatigue_suite(void);
-@@ -260,6 +261,7 @@ int main(void)
+@@ -264,6 +265,7 @@ int main(void)
      test_group_turn_suite();
      test_turn_reached_suite();
      test_proto_suite();

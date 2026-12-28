@@ -15,10 +15,10 @@ Reproduction: oibox
 https://github.com/alexbatalov/arcanum-ce/issues/64
 
 diff --git a/src/game/item.c b/src/game/item.c
-index c6ce49f4515249edc7dc5a93b7080273212c2013..7cb54ff710bd989060c8a6d32b53bb656bdbbf55 100644
+index c118038061cd368b8a550d10fdbc55d38765d354..552ca1a569eb031e0ba1e87134d67d115437c7cd 100644
 --- a/src/game/item.c
 +++ b/src/game/item.c
-@@ -2816,7 +2816,8 @@ int64_t item_gold_obj(int64_t obj)
+@@ -2820,7 +2820,8 @@ int64_t item_gold_obj(int64_t obj)
          return obj_field_handle_get(obj, OBJ_F_CRITTER_GOLD);
      }
      if (type == OBJ_TYPE_CONTAINER) {
@@ -28,7 +28,7 @@ index c6ce49f4515249edc7dc5a93b7080273212c2013..7cb54ff710bd989060c8a6d32b53bb65
      }
  
      return OBJ_HANDLE_NULL;
-@@ -3816,7 +3817,7 @@ int64_t item_ammo_obj(int64_t obj, int ammo_type)
+@@ -3820,7 +3821,7 @@ int64_t item_ammo_obj(int64_t obj, int ammo_type)
      case OBJ_TYPE_NPC:
          return obj_field_handle_get(obj, item_ammo_type_to_field_tbl[ammo_type]);
      case OBJ_TYPE_CONTAINER:
@@ -37,7 +37,7 @@ index c6ce49f4515249edc7dc5a93b7080273212c2013..7cb54ff710bd989060c8a6d32b53bb65
      default:
          return OBJ_HANDLE_NULL;
      }
-@@ -3825,57 +3826,53 @@ int64_t item_ammo_obj(int64_t obj, int ammo_type)
+@@ -3829,57 +3830,53 @@ int64_t item_ammo_obj(int64_t obj, int ammo_type)
  // 0x4658E0
  bool item_ammo_transfer(int64_t from_obj, int64_t to_obj, int qty, int ammo_type, int64_t ammo_obj)
  {
@@ -128,7 +128,7 @@ index c6ce49f4515249edc7dc5a93b7080273212c2013..7cb54ff710bd989060c8a6d32b53bb65
      return true;
  }
  
-@@ -3884,9 +3881,10 @@ int64_t item_ammo_create(int quantity, int ammo_type, int64_t loc)
+@@ -3888,9 +3885,10 @@ int64_t item_ammo_create(int quantity, int ammo_type, int64_t loc)
  {
      int64_t ammo_obj;
  
@@ -170,10 +170,10 @@ index 382a995c53f5d07d3015031d52963e3e2903d81a..3c1ba23386d0cb67ca02e99815243b65
                          int sound_id = sfx_item_sound(ammo_obj, v1, OBJ_HANDLE_NULL, ITEM_SOUND_PICKUP);
                          mp_gsound_play_sfx_for_obj(v6, sound_id);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 2b60a6beb9eadfac6e0e5f1d9a067b23ded06d2c..54fee60e8cc2b78f058e33be55ac7a4c18a901d5 100644
+index c70d1c5ccfc3c70d519a159985fc3c9d371a1ad8..ebd5e9ca6c6aaf45887eb4d46944a5caa47a2dd7 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -139,6 +139,7 @@ target_sources(arcanum-tests PRIVATE
+@@ -140,6 +140,7 @@ target_sources(arcanum-tests PRIVATE
      "test_save_bounds.c"
      "test_ai_memo.c"
      "test_combat_order.c"
@@ -285,10 +285,10 @@ index 4552db3cc1c334f2a5b3fa406451836c222bf539..3ebe692acca3e4481d8c2bd311cbb24e
  
  void __wrap_obj_find_move(int64_t obj)
 diff --git a/tests/tests_main.c b/tests/tests_main.c
-index de3d039719a8d7766733af430473bb779ebfd238..c02dccd36d282463e8fd3a240302a415532832e7 100644
+index d51d1f95fed5becd54d3a92a02675aff678ea75d..708b979b609368719c3715b777c33fbc66452707 100644
 --- a/tests/tests_main.c
 +++ b/tests/tests_main.c
-@@ -43,6 +43,7 @@ void test_backstab_rules_suite(void);
+@@ -44,6 +44,7 @@ void test_backstab_rules_suite(void);
  void test_followers_suite(void);
  #if ARCANUM_TESTS_GNU_LINK
  void test_interrupted_cast_suite(void);
@@ -296,7 +296,7 @@ index de3d039719a8d7766733af430473bb779ebfd238..c02dccd36d282463e8fd3a240302a415
  void test_body_spell_turn_end_suite(void);
  void test_aptitude_balance_suite(void);
  #endif
-@@ -172,6 +173,7 @@ int main(void)
+@@ -175,6 +176,7 @@ int main(void)
      test_followers_suite();
  #if ARCANUM_TESTS_GNU_LINK
      test_interrupted_cast_suite();

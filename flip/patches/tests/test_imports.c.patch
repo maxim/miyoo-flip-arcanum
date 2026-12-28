@@ -1,12 +1,12 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-28
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/test_imports.c b/tests/test_imports.c
-index 238d755daaa3b0e8dfc0fb7fe36b4b6274348bb0..cdc1c6f9ace9e122a66d51916c34fcf55013d765 100644
+index ff0647241e8b6cc7203554796d4ecedff04f7940..c5874eb7cfe7b9e0d46dbe5a3105135eb8c28d79 100644
 --- a/tests/test_imports.c
 +++ b/tests/test_imports.c
-@@ -535,8 +535,141 @@ TEST(a_drop_that_fails_costs_nothing)
+@@ -536,6 +536,135 @@ TEST(a_drop_that_fails_costs_nothing)
      obj_harness_destroy(pc);
  }
  
@@ -139,6 +139,11 @@ index 238d755daaa3b0e8dfc0fb7fe36b4b6274348bb0..cdc1c6f9ace9e122a66d51916c34fcf5
 +    obj_harness_destroy(npc);
 +}
 +
+ static DateTime due;
+ static int restocks;
+ 
+@@ -572,6 +701,10 @@ TEST(revisiting_a_shop_keeps_its_restock_deadline)
+ 
  void test_imports_suite(void)
  {
 +    RUN(a_self_spell_of_an_item_stacks_with_the_wearers_own);
@@ -147,4 +152,4 @@ index 238d755daaa3b0e8dfc0fb7fe36b4b6274348bb0..cdc1c6f9ace9e122a66d51916c34fcf5
 +    RUN(stun_counts_down_as_the_turn_is_skipped);
      RUN(a_drop_that_fails_costs_nothing);
      RUN(a_shop_opens_though_its_gold_can_not_move);
-     RUN(a_queued_conversation_stops_when_the_speaker_is_attacked);
+     RUN(revisiting_a_shop_keeps_its_restock_deadline);

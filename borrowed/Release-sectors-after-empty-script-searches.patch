@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Mon, 28 Dec 2026 11:15:33 -0500
+Subject: [PATCH] Release sectors after empty script searches
+
+A door or scenery search can lock part of the map even if nothing
+matches. Leaving it locked silently skips it on save. Exercise the
+actual sector writer after an empty search.
+
+From adraenor, Sustainable Use License 1.0:
+https://github.com/adraenor/arcanum-modern/commit/1252c55d
+
+diff --git a/src/game/script.c b/src/game/script.c
+index 1746e4d427b642c6c1c8f3d657d638324df7d992..bfb21fca68fc26455982e13ce0cc4935b9aa4d23 100755
+--- a/src/game/script.c
++++ b/src/game/script.c
+@@ -3943,7 +3943,9 @@ void script_release_focus_objs(ScriptFocusObject type, ObjectList* l)
+     case SFO_ANY_PORTAL_IN_VICINITY:
+     case SFO_EVERY_ITEM_IN_VICINITY:
+     case SFO_ANY_ITEM_IN_VICINITY:
+-        if (l->head != NULL) {
++        // Flip, from adraenor 1252c55d: even a search with no matches can
++        // hold sectors that saving and changing maps need to flush.
++        if (l->head != NULL || l->num_sectors > 0) {
+             object_list_destroy(l);
+         }
+         break;
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 272101d95fc9df4a0ce048b58aed0ac49caa0f24..2ba8d80f9458f8a36d4437b79dd8d9eb5714ecaf 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -904,6 +904,7 @@ set(SCRIPT_TEST_STATICS
+     cache_find
+     # The group focus's bound (card HW1).
+     script_resolve_focus_obj
++    script_release_focus_objs
+ )
+ set(SCRIPT_TEST_DATA
+     script_global_vars
+diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
+index cb6c874d71394c38752eb8ff6c81e75a50b5ce34..3f35978200d73d8ae151e855eea62095d896fe1d 100644
+--- a/tests/test_save_slot.c
++++ b/tests/test_save_slot.c
+@@ -258,6 +258,11 @@ static void check_generation(bool is_new, bool old_exists)
+ }
+ 
+ #include "game/sector.h"
++#include "game/location.h"
++#include "game/object.h"
++#include "game/script.h"
++
++extern void script_release_focus_objs(ScriptFocusObject type, ObjectList* objects);
+ 
+ static bool sector_fixture;
+ static int loads;
+@@ -305,8 +310,14 @@ TEST(sector_failures_retain_the_dirty_copy_for_retry)
+     loads = 0;
+     unsigned int capacity = sector_cache_capacity;
+     sector_cache_capacity = 1;
+-    CHECK(sector_lock(1, &sector));
+-    CHECK(sector_unlock(1));
++    // An empty portal search locks sector 1. If the script leaves it locked,
++    // flush skips the failing writer and incorrectly reports a successful save.
++    LocRect rect = { 64, 1, 65, 2 };
++    ObjectList matches;
++    object_list_rect(&rect, OBJ_TM_PORTAL, &matches);
++    CHECK(matches.head == NULL);
++    CHECK_INT(matches.num_sectors, 1);
++    script_release_focus_objs(SFO_ANY_PORTAL_IN_VICINITY, &matches);
+     if (sector_lock(2, &sector)) sector_unlock(2);
+     CHECK_INT(loads, 1);
+     CHECK(!sector_flush(0));

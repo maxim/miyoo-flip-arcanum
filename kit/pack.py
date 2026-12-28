@@ -7,12 +7,17 @@ SETTINGS is what's switched on, and GAME a game folder in which a new game has
 been started with it. DEST gets defaults.cfg, ArcanumZFlip.dat and mods.tar.gz.
 """
 import gzip
+import io
 from pathlib import Path
 import re
 import struct
 import sys
 import tarfile
 import zlib
+
+# Isolated Python (-I) doesn't add the script directory to the import path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hotfixes
 
 MODULE = Path('modules/Arcanum')
 
@@ -38,7 +43,8 @@ def pack_cache(game, target, mods):
 
     # The engine puts the creatures into whichever mod comes last.
     for folder, pattern in [('maps', MODULE / 'maps/*'), ('proto', 'ce-mods/*/proto/*.pro')]:
-        paths = list(game.glob(str(pattern)))
+        # The sound sectors are module files, not generated map caches.
+        paths = [p for p in game.glob(str(pattern)) if p != game / hotfixes.map_dir]
         if not paths:
             raise SystemExit(f'The engine made no {folder}')
 
@@ -101,6 +107,14 @@ def pack_mods(game, target, mods):
     """Only the mods that are on. The launcher unpacks them into memory."""
     with gzip.GzipFile(target, 'wb', mtime=0) as stream:
         with tarfile.open(mode='w', fileobj=stream, format=tarfile.USTAR_FORMAT) as tar:
+            # Loose module files take precedence over the original archives.
+            for name in hotfixes.files:
+                data = (game / name).read_bytes()
+                hotfixes.verify(name, data)
+                entry = tarfile.TarInfo(str(name))
+                entry.size = len(data)
+                tar.addfile(entry, io.BytesIO(data))
+
             for mod in mods:
                 folder = game / 'ce-mods' / mod
                 if not (folder / 'features.cfg').is_file():

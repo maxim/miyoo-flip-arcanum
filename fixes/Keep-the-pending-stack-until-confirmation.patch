@@ -35,10 +35,10 @@ index 7a0b52954663fda2205768092cea9574147d2ed5..382a995c53f5d07d3015031d52963e3e
  
      if (target_obj == inven_ui_drag_source_obj) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 0add365283925d305dd6370e3e2074b2dc32379b..2b60a6beb9eadfac6e0e5f1d9a067b23ded06d2c 100644
+index 0c0a589073c2c5b188e1adc7bee1d859e12c160d..c70d1c5ccfc3c70d519a159985fc3c9d371a1ad8 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -156,6 +156,7 @@ target_sources(arcanum-tests PRIVATE
+@@ -158,6 +158,7 @@ target_sources(arcanum-tests PRIVATE
      "test_script.c"
      "test_text_filter.c"
      "test_video.c"
@@ -46,7 +46,7 @@ index 0add365283925d305dd6370e3e2074b2dc32379b..2b60a6beb9eadfac6e0e5f1d9a067b23
  )
  
  # The CE half of the emulation differential. Driven by
-@@ -1060,9 +1061,11 @@ add_dependencies(arcanum-tests arcanum-art-test-obj)
+@@ -1063,9 +1064,11 @@ add_dependencies(arcanum-tests arcanum-art-test-obj)
  # three handles it reads are `static`; `test_compare_fixes.c` sets the handles
  # and calls the check directly.
  set(INVEN_UI_TEST_STATICS
@@ -58,7 +58,7 @@ index 0add365283925d305dd6370e3e2074b2dc32379b..2b60a6beb9eadfac6e0e5f1d9a067b23
      inven_ui_drag_source_obj
      inven_ui_pc_obj
      inven_ui_target_obj
-@@ -1301,6 +1304,11 @@ target_link_options(arcanum-tests PRIVATE
+@@ -1310,6 +1313,11 @@ target_link_options(arcanum-tests PRIVATE
      "-Wl,--wrap=mes_get_msg"
      "-Wl,--wrap=tf_add"
      "-Wl,--wrap=combat_observer_attack_started"
@@ -143,10 +143,10 @@ index 0000000000000000000000000000000000000000..37fd617759c791d6e1f28871bb0149f4
 +    RUN(a_second_transfer_cannot_replace_the_stack_awaiting_confirmation);
 +}
 diff --git a/tests/tests_main.c b/tests/tests_main.c
-index d7a792ea3fb95d7d0af4218022078f316d4a051c..de3d039719a8d7766733af430473bb779ebfd238 100644
+index 6447cf0a0d391f293b60b6a12a28e477510c31cf..d51d1f95fed5becd54d3a92a02675aff678ea75d 100644
 --- a/tests/tests_main.c
 +++ b/tests/tests_main.c
-@@ -85,6 +85,7 @@ void test_kb_suite(void);
+@@ -86,6 +86,7 @@ void test_kb_suite(void);
  void test_window_suite(void);
  #if ARCANUM_TESTS_GNU_LINK
  void test_video_suite(void);
@@ -154,7 +154,7 @@ index d7a792ea3fb95d7d0af4218022078f316d4a051c..de3d039719a8d7766733af430473bb77
  #endif
  void test_guid_suite(void);
  void test_dialog_shutdown_suite(void);
-@@ -220,6 +221,7 @@ int main(void)
+@@ -223,6 +224,7 @@ int main(void)
      test_window_suite();
  #if ARCANUM_TESTS_GNU_LINK
      test_video_suite();

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs inside the container of ./package. Reads /game, /uap.exe and /downloads,
 # and writes what belongs on the card to /card.
-#   assemble [INSTALLER]    the installer's name in /game, if it isn't a game folder
+#   assemble INSTALLER HOTFIXES    empty installer name for a game folder
 set -euo pipefail
 installer=${1:-}
 port=/tmp/card/Roms/ports/arcflip
@@ -91,6 +91,7 @@ mv /tmp/first-start/settings.cfg /tmp/first-start/arcanum-ce.cfg
 tar -xzf /downloads/arcanum-ce-r6-beta-linux-x64.tar.gz -C /tmp/first-start --strip-components=1 arcanum-ce-r6-beta-linux-x64/ce-mods
 
 cd /tmp/first-start
+python3 -I /repo/kit/hotfixes.py . "$2"
 export LD_LIBRARY_PATH=/repo/out/lib ARC_FLIP_PAD=1
 export SDL_VIDEODRIVER=sdl2 SDL3SHIM_SDL2_VIDEODRIVER=x11 SDL_AUDIODRIVER=sdl2 SDL3SHIM_SDL2_AUDIODRIVER=dummy
 xvfb-run -s '-screen 0 640x480x24' /repo/out/arcanum -newgame -runframes=1 > /tmp/engine.log 2>&1 || :

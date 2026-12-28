@@ -32,12 +32,12 @@ The game's art and text in these pictures belong to their owners and aren't cove
 - The game saves by itself now and then. When you switch the Flip off normally, it also tries to save right where you are, even in a fight or a conversation. If it can't, you still have the last save.
 - There are five zoom steps, and a brighter picture in the dark.
 - Movies play smoothly and can be skipped.
-- There are fixes for the engine itself, which help on any computer. Mine are in `fixes`. Those in `borrowed` are adapted from other people's versions of the engine, or finish what theirs began. Each one says where it came from.
+- There are fixes for the engine itself, which help on any computer. Mine are in `fixes`. Those in `borrowed` are adapted from other people's versions of the engine, or finish what theirs began. Each one says where it came from. For example, shops restock even if you visit often, and Black Root's mayor can recognize that the guards are dead even in a game you started before the fix.
 
 It plays with these mods:
 
 - The [Unofficial Arcanum Patch 2.0.2](https://terra-arcanum.com/drog/uap.html) (UAP) by Drog Black Tooth, with its extra races and its unfinished "beta" places. The settings count on it, so you need it.
-- [UAP hotfixes 1.2.1](https://github.com/Dergash/arcanum-uap-hotfixes) by Dergash.
+- [UAP hotfixes 1.2.1](https://github.com/Dergash/arcanum-uap-hotfixes) by Dergash, plus [his later fixes](https://github.com/Dergash/arcanum-uap-hotfixes/compare/1.2.1...aafea2dc) for Murgo's dialogue in Vooriden and missing sounds in Dernholm and Caladon.
 - Two of the mods that come with Arcanum CE Combat: *main-line-fixes*, which corrects a few lines of the main quest's conversations, and *simultaneous-turns*, where enemies move all at once.
 
 The main rule changes on top of the unofficial patch: Harm deals 30 damage at most, enemies move all at once, followers are smarter about healing and casting spells, and levels go up to 100. The section on settings says how to change that.

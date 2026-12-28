@@ -460,10 +460,10 @@ index b44fd53f375ba97b59d34a28327182b5ef64d905..0752381d0529f2328fb93e1af750a824
  #define SAVE_TRANSACTION_DIR "save\\ce-save-transaction"
  #define SAVE_TRANSACTION_STAGE SAVE_TRANSACTION_DIR "\\new"
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 272101d95fc9df4a0ce048b58aed0ac49caa0f24..fe3a67c3614e2137f1afa4a9e8d79211ed6917a2 100644
+index c90f7144ea21ac9a12aa41b15108008cad3658ed..707694a59daccf7702d1f580454e27c181aca2f2 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1278,6 +1278,10 @@ add_test(NAME arcanum-script-tests COMMAND arcanum-script-tests)
+@@ -1287,6 +1287,10 @@ add_test(NAME arcanum-script-tests COMMAND arcanum-script-tests)
  # Inject I/O faults at the real save transaction's boundaries. The wrappers
  # forward unchanged outside test_save_slot's explicitly armed fault windows.
  target_link_options(arcanum-tests PRIVATE
@@ -475,7 +475,7 @@ index 272101d95fc9df4a0ce048b58aed0ac49caa0f24..fe3a67c3614e2137f1afa4a9e8d79211
      "-Wl,--wrap=tig_file_remove"
      "-Wl,--wrap=tig_file_fopen"
 diff --git a/tests/test_save_slot.c b/tests/test_save_slot.c
-index cb6c874d71394c38752eb8ff6c81e75a50b5ce34..42fd07a694d9527eb3f1d841621bead2cac61ec6 100644
+index 0cc2e0a40c5db34f01f564756e8326802ecfefa1..5d3789200b3571ede07c92a93a754119a4b4cd69 100644
 --- a/tests/test_save_slot.c
 +++ b/tests/test_save_slot.c
 @@ -5,9 +5,11 @@
@@ -557,7 +557,7 @@ index cb6c874d71394c38752eb8ff6c81e75a50b5ce34..42fd07a694d9527eb3f1d841621bead2
      fail_open = fail_close = NULL;
      close_target = NULL;
      fake_bmp = 0;
-@@ -333,7 +370,14 @@ TEST(clean_commit_preserves_slot_names_and_loadable_archives)
+@@ -346,7 +383,14 @@ TEST(clean_commit_preserves_slot_names_and_loadable_archives)
      slot_name = "Slot0001";
  }
  
@@ -573,7 +573,7 @@ index cb6c874d71394c38752eb8ff6c81e75a50b5ce34..42fd07a694d9527eb3f1d841621bead2
  {
      char name[64];
  
-@@ -348,8 +392,19 @@ TEST(exact_slot_resolution_never_uses_timestamp_or_directory_order)
+@@ -361,8 +405,19 @@ TEST(exact_slot_resolution_never_uses_timestamp_or_directory_order)
      CHECK(!gamelib_save_name_resolve("Slot0001extra", name, sizeof(name)));
      CHECK(!gamelib_save_name_resolve("Slot0001", name, 8));
  
@@ -595,7 +595,7 @@ index cb6c874d71394c38752eb8ff6c81e75a50b5ce34..42fd07a694d9527eb3f1d841621bead2
      end();
  
      slot_name = "SlotAuto";
-@@ -450,7 +505,8 @@ TEST(every_commit_io_failure_recovers_a_whole_generation)
+@@ -463,7 +518,8 @@ TEST(every_commit_io_failure_recovers_a_whole_generation)
              begin(old != 0);
              fail_at = point;
              armed = true;
@@ -605,7 +605,7 @@ index cb6c874d71394c38752eb8ff6c81e75a50b5ce34..42fd07a694d9527eb3f1d841621bead2
              reset_faults();
              CHECK(save_transaction_recover());
              CHECK(save_transaction_recover());
-@@ -600,10 +656,258 @@ TEST(a_blocked_recovery_is_still_reportable_after_the_list_is_refused)
+@@ -613,10 +669,258 @@ TEST(a_blocked_recovery_is_still_reportable_after_the_list_is_refused)
      end();
  }
  
