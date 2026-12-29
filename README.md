@@ -4,6 +4,8 @@ Play *Arcanum: Of Steamworks and Magick Obscura* on a Miyoo Flip, with its own b
 
 The engine is [Arcanum CE Combat](https://github.com/zsogg/arcanum-ce.combat) by zsogg, made from [Arcanum Community Edition](https://github.com/alexbatalov/arcanum-ce) by Alexander Batalov. This is my personal project, not a part of either. If something breaks, please open an issue here and don't bother them with it.
 
+The story behind it is in my blog post, [Old cRPGs on a Cheap Plastic Handheld](https://max.engineer/miyoo-flip-crpgs).
+
 ## What it looks like
 
 These are straight from the engine, at the Flip's own 640×480.
