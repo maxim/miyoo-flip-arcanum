@@ -1,15 +1,89 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-30
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/options_ui.c b/src/ui/options_ui.c
-index 198e9e4c0e49157a3ddf90b59cf8d367de93fde4..366fe31be8458862ce86cc6387c5725f237c6339 100755
+index 198e9e4c0e49157a3ddf90b59cf8d367de93fde4..0b5e83fc4b6f3cde26735dd84fe2127d1ba42eb7 100755
 --- a/src/ui/options_ui.c
 +++ b/src/ui/options_ui.c
-@@ -821,3 +821,20 @@ void options_ui_simultaneous_turns_set(int value)
+@@ -1,5 +1,6 @@
+ #include "ui/options_ui.h"
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/anim.h"
+ #include "game/combat.h"
+ #include "game/feature.h"
+@@ -70,6 +71,8 @@ static void options_ui_shadows_get(int* value_ptr, bool* enabled_ptr);
+ static void options_ui_shadows_set(int value);
+ static void options_ui_simultaneous_turns_get(int* value_ptr, bool* enabled_ptr);
+ static void options_ui_simultaneous_turns_set(int value);
++static void options_ui_subtitles_get(int* value_ptr, bool* enabled_ptr);
++static void options_ui_subtitles_set(int value);
+ 
+ /**
+  * 0x5CCD38
+@@ -194,6 +197,20 @@ static OptionsUiControlInfo options_ui_simultaneous_turns_meta = {
+     options_ui_simultaneous_turns_set,
+ };
+ 
++// Flip: whether films and slides have subtitles, on the "Sound" tab below the
++// voice. It's only there if there are any.
++#define OPTIONS_UI_SOUND_SUBTITLES 3
++
++static OptionsUiControlInfo options_ui_subtitles_meta = {
++    true,
++    CYCLIC_UI_CONTROL_MESSAGE_FILE,
++    0,
++    "Subtitles",
++    "mes\\OptionsOffOn.mes",
++    options_ui_subtitles_get,
++    options_ui_subtitles_set,
++};
++
+ /**
+  * Flag indicating if the options UI is displayed in-game.
+  *
+@@ -285,6 +302,13 @@ void options_ui_start(OptionsUiTab tab, tig_window_handle_t window_handle, bool
+             meta = &options_ui_simultaneous_turns_meta;
+         }
+ 
++        // Flip:
++        if (tab == OPTIONS_UI_TAB_AUDIO
++            && index == OPTIONS_UI_SOUND_SUBTITLES
++            && flip_subtitles_exist()) {
++            meta = &options_ui_subtitles_meta;
++        }
++
+         if (!meta->active) {
+             continue;
+         }
+@@ -319,7 +343,8 @@ void options_ui_start(OptionsUiTab tab, tig_window_handle_t window_handle, bool
+             ? mes_file_entry.str
+             : NULL;
+         // CE: a control with no entry of its own names itself.
+-        if (meta == &options_ui_simultaneous_turns_meta) {
++        if (meta == &options_ui_simultaneous_turns_meta
++            || meta == &options_ui_subtitles_meta) { // Flip:
+             control_info.title = meta->debug_name;
+         }
+ 
+@@ -821,3 +846,33 @@ void options_ui_simultaneous_turns_set(int value)
  {
      settings_set_value(&settings, SIMULTANEOUS_TURNS_KEY, value);
  }
++
++// Flip: the film or slide that's next follows it.
++void options_ui_subtitles_get(int* value_ptr, bool* enabled_ptr)
++{
++    *value_ptr = settings_get_value(&settings, SUBTITLES_KEY);
++    *enabled_ptr = true;
++}
++
++// Flip:
++void options_ui_subtitles_set(int value)
++{
++    settings_set_value(&settings, SUBTITLES_KEY, value);
++}
 +
 +// Flip: see the header.
 +int options_ui_controls_get(int* ids, int* rows, int max)

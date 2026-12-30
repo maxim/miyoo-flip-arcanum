@@ -1,0 +1,27 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-30
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/mss_compat/src/mss_compat.c b/first_party/mss_compat/src/mss_compat.c
+index 1dc460a6b265d83edb3a39da54a13da0c910b872..1e098243e04d3358b0a499ab0ecb305ae38299a3 100755
+--- a/first_party/mss_compat/src/mss_compat.c
++++ b/first_party/mss_compat/src/mss_compat.c
+@@ -198,6 +198,18 @@ int AILCALL AIL_stream_status(HSTREAM stream)
+     }
+ }
+ 
++// Flip: Miles has it too, for whoever wants to go along with a voice. `total` isn't
++// known here.
++void AILCALL AIL_stream_ms_position(HSTREAM stream, int* total, int* current)
++{
++    Sint64 frames = MIX_GetTrackPlaybackPosition(stream->track);
++
++    if (total != NULL) {
++        *total = 0;
++    }
++    *current = frames > 0 ? (int)MIX_TrackFramesToMS(stream->track, frames) : 0;
++}
++
+ bool mss_compat_init(void)
+ {
+     if (!MIX_Init()) {

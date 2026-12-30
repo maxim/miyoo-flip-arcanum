@@ -10,6 +10,7 @@
 #include "tig/window.h"
 
 bool (*tig_movie_cancel)(void); // Flip: power off
+void (*tig_movie_draw_over)(SDL_Renderer* renderer, const SDL_FRect* picture, double ms); // Flip: subtitles
 static bool playing;
 static bool gamepad_initialized;
 static SDL_Joystick* pad;
@@ -112,13 +113,19 @@ static bool show_frame(SDL_Renderer* renderer, SDL_Texture* texture, const BinkF
     float h = frame->height * scale;
     SDL_FRect dest = { (width - w) / 2, (height - h) / 2, w, h };
 
-    return SDL_UpdateYUVTexture(texture, NULL,
-               frame->planes[0], frame->pitch[0],
-               frame->planes[1], frame->pitch[1],
-               frame->planes[2], frame->pitch[2])
-        && SDL_RenderClear(renderer)
-        && SDL_RenderTexture(renderer, texture, NULL, &dest)
-        && SDL_RenderPresent(renderer);
+    if (!SDL_UpdateYUVTexture(texture, NULL,
+            frame->planes[0], frame->pitch[0],
+            frame->planes[1], frame->pitch[1],
+            frame->planes[2], frame->pitch[2])
+        || !SDL_RenderClear(renderer)
+        || !SDL_RenderTexture(renderer, texture, NULL, &dest)) {
+        return false;
+    }
+
+    if (tig_movie_draw_over) {
+        tig_movie_draw_over(renderer, &dest, frame->ms);
+    }
+    return SDL_RenderPresent(renderer);
 }
 
 int tig_movie_play(const char* path, TigMovieFlags movie_flags, int sound_track)

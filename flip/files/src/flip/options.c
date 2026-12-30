@@ -52,6 +52,7 @@ static const char* const notes[OPTIONS_UI_TAB_COUNT][ROW_MAX] = {
         "Steps, blows and spells.",
         "People who speak.",
         "Music.",
+        "What the voices say in the films and at the end of the story, in writing.",
     },
 };
 

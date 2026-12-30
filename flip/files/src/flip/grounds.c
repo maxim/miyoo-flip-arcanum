@@ -6,6 +6,8 @@
 #include "flip/guide.h"
 #include "flip/layer.h"
 #include "flip/pointer.h"
+#include "flip/subtitles.h"
+#include "flip/view.h"
 #include "ui/charedit_ui.h"
 #include "ui/fate_ui.h"
 #include "ui/intgame.h"
@@ -53,6 +55,12 @@ static void guide_to_slides(void)
     flip_guide_button(FLIP_B, "Skip them all", NULL);
 }
 
+// A slide fills the screen.
+static void draw_words(void)
+{
+    flip_subtitles_draw(FLIP_SCREEN_HEIGHT);
+}
+
 static const FlipLayer movie_layer = {
     .name = "movie",
     .active = tig_movie_is_playing,
@@ -68,6 +76,8 @@ static const FlipLayer slides_layer = {
     .view = FLIP_VIEW_WHOLE,
     .bars = true,
     .press = skip_one_slide,
+    .draw = draw_words,
+    .describe = flip_subtitles_describe,
     .guide = guide_to_slides,
 };
 

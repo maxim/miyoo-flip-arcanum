@@ -129,6 +129,15 @@ Hold **Select** at any time to see what the buttons do right now.
 
 A, B or Start skips a movie.
 
+### Subtitles
+
+The engine can show subtitles in the movies and the ending slides. The words are the game's, so they aren't here, and without them nothing changes. If you have text files of your own, in the usual `.srt` form and UTF-8, put them on the card in `Roms/ports/arcflip/gamedata`:
+
+- for a movie, into `modules/Arcanum/movies`, named like the movie: `01138.srt`. `02112.1.srt` is for the second voice of `02112`.
+- for a slide, into `data/sound/speech/slide`, named like its voice: `v1_m.srt`
+
+Then Options has *Subtitles* on the Sound page, which is on until you switch it off. At most two lines show at once. `{\an8}` at the start of a text puts it at the top.
+
 ## Settings
 
 What the Options page doesn't have is in `Roms/ports/arcflip/ce/defaults.cfg` on the card, such as the rules and mods that are on. 1 is on, 0 is off. To keep a change for the next version, make it in `kit/settings.cfg` before `./package`.

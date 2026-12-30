@@ -275,7 +275,7 @@ bool bink_next(BinkPlayer* player, BinkFrame* picture, bool (*cancel)(void))
         }
         if (now < target + player->frame_ms) {
             AVFrame* frame = player->frame;
-            *picture = (BinkFrame){ frame->width, frame->height, frame->data, frame->linesize };
+            *picture = (BinkFrame){ frame->width, frame->height, frame->data, frame->linesize, target };
             return true;
         }
     }

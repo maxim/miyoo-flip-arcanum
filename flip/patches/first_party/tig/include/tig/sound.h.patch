@@ -1,0 +1,18 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-30
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/include/tig/sound.h b/first_party/tig/include/tig/sound.h
+index 3bd734af5f14e0f9194b1a0302b0e48ba762ea3c..92e2cd989c095de3d548ebcc56a5b40238592daa 100755
+--- a/first_party/tig/include/tig/sound.h
++++ b/first_party/tig/include/tig/sound.h
+@@ -93,6 +93,9 @@ int tig_sound_play_streamed_indefinitely(tig_sound_handle_t sound_handle, const
+ // This function is intended for playing music or speech sounds.
+ int tig_sound_play_streamed_once(tig_sound_handle_t sound_handle, const char* name, int fade_duration, tig_sound_handle_t prev_sound_handle);
+ 
++// Flip: how far a streamed sound has played, in milliseconds. 0 before it starts.
++int tig_sound_position(tig_sound_handle_t sound_handle);
++
+ // Returns the number of loops of a specified sound.
+ //
+ // The returned value is not "remaining number of loops", but the number of

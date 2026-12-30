@@ -12,6 +12,7 @@ typedef struct BinkFrame {
     int height;
     uint8_t** planes;
     int* pitch;
+    double ms; // from the start
 } BinkFrame;
 
 BinkPlayer* bink_open(const char* path, int track);

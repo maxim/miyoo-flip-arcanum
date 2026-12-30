@@ -116,6 +116,7 @@ What it says about the world is in `world_guide.c`. Change it along with the but
 | `loot.c` | Ground over the game's window for containers, bodies and stealing. That window goes on working beneath, and `inven_ui_item_hand_over` in `ui/inven_ui.c` moves things by its rules |
 | `reading.c` | Ground over the game's window for books, letters and so on. Pictures are left to that window |
 | `quick.c` | Select |
+| `subtitles.c` | What the voices say in the films and over the slides, from text files beside them (`subtitles.h`). The words aren't in this repo. The film player calls it for each picture, and `slide_ui.c` as the voice goes on |
 | `news.c` | What has happened: levels, quests, places, what changes hands in a conversation. The engine calls it where it happens |
 
 Nothing here keeps an item's handle. Actions remember the prototype, and what tells two of the same prototype apart (`flip_describe_variant`: the issue of a newspaper, whose key it is). They look for such an item when it's used, because the one from before may be gone.

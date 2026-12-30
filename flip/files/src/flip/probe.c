@@ -750,8 +750,10 @@ static void answer(char* line)
         wmap_rnd_force_encounter(atoi(text), -1);
     } else if (after_word(line, "shop") != NULL) {
         open_nearest(OBJ_TM_NPC, INVEN_UI_MODE_BARTER);
-    } else if (after_word(line, "movie") != NULL) {
-        gmovie_play(1, 0, 0);
+    } else if ((text = after_word(line, "movie")) != NULL) {
+        int movie = (int)strtol(text, &text, 10);
+
+        gmovie_play(movie > 0 ? movie : 1, 0, (int)strtol(text, NULL, 10));
     } else if (after_word(line, "loot") != NULL) {
         open_nearest(OBJ_TM_CONTAINER | OBJ_TM_NPC, INVEN_UI_MODE_LOOT);
     } else if (after_word(line, "steal") != NULL) {

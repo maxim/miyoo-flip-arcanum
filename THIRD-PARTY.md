@@ -14,6 +14,8 @@ The full license texts of everything else are in [licenses](licenses). `./build`
 | `stb_truetype.h`, which draws the font | [Sean Barrett](https://github.com/nothings/stb) and contributors | 1.28 | [MIT](licenses/stb_truetype.txt), or public domain | No |
 | The first lines of `kit/Arcanum.sh`, adapted from what PortMaster's ports begin with | [PortMaster](https://github.com/PortsMaster/PortMaster-New), christianhaitian and contributors. Its [port of Arcanum](https://github.com/PortsMaster/PortMaster-New/tree/2fba23b658625079b3569827326df7e4396b60ee/ports/arcanumce) is by Cebion | commit [`2fba23b6`](https://github.com/PortsMaster/PortMaster-New/commit/2fba23b658625079b3569827326df7e4396b60ee) | [MIT](licenses/PortMaster.txt) | Yes |
 
+`flip/files/src/flip/subtitles.c` is our own, but reading a text file beside each movie, one for each voice, is Vsevolod Lahutin's idea, from [Arcanum Renaissance `f8a75d7f`](https://github.com/adraenor/arcanum-modern/commit/f8a75d7f) (Sustainable Use License 1.0). None of its texts are here.
+
 Each patch names the authors of the code it's adapted from, and separately whoever reported the problem.
 
 ### The screenshots

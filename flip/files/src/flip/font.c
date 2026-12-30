@@ -74,6 +74,19 @@ static int codepoint(unsigned char letter)
     return letter;
 }
 
+unsigned char flip_font_letter(Uint32 wanted)
+{
+    int letter;
+
+    for (letter = FIRST_LETTER; letter < 256; letter++) {
+        if (codepoint((unsigned char)letter) == (int)wanted) {
+            return (unsigned char)letter;
+        }
+    }
+
+    return '?';
+}
+
 // Anything that can't be seen takes the place of a space.
 static int letter_index(unsigned char letter)
 {

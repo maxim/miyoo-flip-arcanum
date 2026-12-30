@@ -1,10 +1,13 @@
 #include "test_harness.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
+#include "flip/flip.h"
 #include "flip/pad.h"
 #include "flip/paint.h"
+#include "flip/subtitles.h"
 #include "flip/view.h"
 #include "flip/walk.h"
 
@@ -118,6 +121,108 @@ static int direction_at(float degrees, int last)
     return flip_direction_of(stick, last);
 }
 
+static const char* words_at(int ms)
+{
+    static char text[512];
+
+    flip_subtitles_show(ms);
+    flip_subtitles_describe(text, sizeof(text));
+    return text;
+}
+
+static int read_words(const char* text)
+{
+    return flip_subtitles_read(SDL_strdup(text), strlen(text));
+}
+
+TEST(subtitles_follow_the_voice)
+{
+    CHECK_INT(read_words("\xEF\xBB\xBF" // some editors start a file with this
+                               "1\r\n00:00:01,000 --> 00:00:02,500\r\nHello there,\r\nstranger.\r\n\r\n"
+                               "2\r\n00:00:02,500 --> 00:00:04,000\r\n{\\an8}It\xE2\x80\x99s caf\xC3\xA9 time\xE2\x80\xA6\r\n\r\n"
+                               "3\r\n01:00:05,000 --> 01:00:06,000\r\nBye"),
+        3);
+
+    CHECK_STR(words_at(999), "words=");
+    CHECK_STR(words_at(1000), "top=0 words=Hello there, stranger.");
+    CHECK_STR(words_at(2500), "top=1 words=It\x92s caf\xE9 time\x85");
+    CHECK_STR(words_at(4000), "words=");
+    CHECK_STR(words_at(3605500), "top=0 words=Bye");
+
+    // Back to an earlier part, in case the sound ever jumps.
+    CHECK_STR(words_at(2499), "top=0 words=Hello there, stranger.");
+
+    flip_subtitles_close();
+    CHECK_STR(words_at(1000), "words=");
+}
+
+TEST(long_subtitles_take_turns)
+{
+    char text[600] = "1\n00:00:00,000 --> 00:00:09,000\n";
+    char first[512];
+    int word;
+
+    for (word = 1; word <= 40; word++) {
+        snprintf(text + strlen(text), sizeof(text) - strlen(text), "word%d ", word);
+    }
+    CHECK_INT(read_words(text), 1);
+
+    // Two lines at a time, and in the end everything was there.
+    snprintf(first, sizeof(first), "%s", words_at(0));
+    CHECK(strlen(first) > 60 && strlen(first) < 160);
+    CHECK(strstr(first, "word1 ") != NULL && strstr(first, "word40") == NULL);
+    CHECK(strcmp(first, words_at(4500)) != 0);
+    CHECK(strstr(words_at(8999), "word40") != NULL);
+    flip_subtitles_close();
+}
+
+TEST(broken_subtitles_do_no_harm)
+{
+    static const char* const broken[] = {
+        "",
+        "\n\n\n",
+        "no times at all",
+        "1\n00:00:01,000 --> 00:00:02,000",
+        "1\n00:00:01,000 --> 00:00:02,000\n\nToo late",
+        "1\n00:00:03,000 --> 00:00:02,000\nBackwards",
+        "1\n-1:00:00,000 --> 00:00:02,000\nNegative",
+        "1\n00:00:99999999999,000 --> 00:00:02,000\nHuge",
+        "00:00 --> \xFF\xFE\xC3",
+    };
+    char many[16000] = "";
+    int index;
+
+    for (index = 0; index < (int)SDL_arraysize(broken); index++) {
+        CHECK_INT(read_words(broken[index]), 0);
+        CHECK_STR(words_at(1500), "words=");
+    }
+
+    // Two short words with a gap wider than the screen.
+    snprintf(many, sizeof(many), "00:00:01,000 --> 00:00:02,000\nA%1000sB", "");
+    CHECK_INT(read_words(many), 1);
+    CHECK_STR(words_at(1500), "top=0 words=A B");
+    many[0] = '\0';
+
+    // One long word can't be broken into equal lines.
+    snprintf(many, sizeof(many), "00:00:01,000 --> 99:00:00,000\n");
+    memset(many + strlen(many), 'W', 1000);
+    CHECK_INT(read_words(many), 1);
+    CHECK(strlen(words_at(1500)) > 20);
+    CHECK(strlen(words_at(350000000)) > 20);
+    memset(many, 0, sizeof(many));
+
+    // Cut off in the middle of a letter.
+    CHECK_INT(read_words("00:00:01,000 --> 00:00:02,000\nCaf\xC3"), 1);
+    CHECK_STR(words_at(1500), "top=0 words=Caf?");
+
+    // More than there's room for.
+    for (index = 0; index < 400; index++) {
+        strcat(many, "00:00:01,000 --> 00:00:02,000\nA\n\n");
+    }
+    CHECK_INT(read_words(many), 256);
+    flip_subtitles_close();
+}
+
 TEST(the_stick_walks_the_way_the_screen_shows)
 {
     int degrees;
@@ -152,5 +257,8 @@ void test_flip_suite(void)
     RUN(the_view_maps_positions_both_ways);
     RUN(long_texts_break_into_lines);
     RUN(texts_are_windows_1252);
+    RUN(subtitles_follow_the_voice);
+    RUN(long_subtitles_take_turns);
+    RUN(broken_subtitles_do_no_harm);
     RUN(the_stick_walks_the_way_the_screen_shows);
 }

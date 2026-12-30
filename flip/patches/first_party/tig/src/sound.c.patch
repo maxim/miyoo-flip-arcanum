@@ -1,0 +1,29 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-30
+Subject: Changes for the Miyoo Flip
+
+diff --git a/first_party/tig/src/sound.c b/first_party/tig/src/sound.c
+index 3afe63624506f9ba0dfc72c6ec503b85992cbae3..670625c99022334e69875939659e24887c8cf66a 100755
+--- a/first_party/tig/src/sound.c
++++ b/first_party/tig/src/sound.c
+@@ -828,6 +828,20 @@ bool tig_sound_is_playing(tig_sound_handle_t sound_handle)
+     return false;
+ }
+ 
++// Flip: for subtitles.
++int tig_sound_position(tig_sound_handle_t sound_handle)
++{
++    int ms = 0;
++
++    if (sound_handle_is_valid(sound_handle)
++        && tig_sounds[sound_handle].active != 0
++        && (tig_sounds[sound_handle].flags & TIG_SOUND_STREAMED) != 0) {
++        AIL_stream_ms_position(tig_sounds[sound_handle].audio_stream, NULL, &ms);
++    }
++
++    return ms;
++}
++
+ // 0x533A90
+ bool tig_sound_is_active(tig_sound_handle_t sound_handle)
+ {

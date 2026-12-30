@@ -1,17 +1,30 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-30
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/include/tig/movie.h b/first_party/tig/include/tig/movie.h
-index 8405294785fc6a9eb577430935ab158fd3db368e..d2d291c5f0e10913fae467b4433f1c7651acde2e 100755
+index 8405294785fc6a9eb577430935ab158fd3db368e..70850eb357b76f13d882a86f5f11a7036fba11ed 100755
 --- a/first_party/tig/include/tig/movie.h
 +++ b/first_party/tig/include/tig/movie.h
-@@ -26,6 +26,9 @@ int tig_movie_play(const char* path, TigMovieFlags movie_flags, int sound_track)
+@@ -1,6 +1,8 @@
+ #ifndef TIG_MOVIE_H_
+ #define TIG_MOVIE_H_
+ 
++#include <SDL3/SDL.h>
++
+ #include "tig/types.h"
+ 
+ #ifdef __cplusplus
+@@ -26,6 +28,13 @@ int tig_movie_play(const char* path, TigMovieFlags movie_flags, int sound_track)
  // Returns `true` if movie is currently being played.
  bool tig_movie_is_playing(void);
  
 +// Flip: the movie loop runs without a game tick.
 +extern bool (*tig_movie_cancel)(void);
++
++// Flip: draws on top of each picture, for subtitles. It gets where the picture is, and
++// how far the movie is by its sound.
++extern void (*tig_movie_draw_over)(SDL_Renderer* renderer, const SDL_FRect* picture, double ms);
 +
  #ifdef __cplusplus
  }

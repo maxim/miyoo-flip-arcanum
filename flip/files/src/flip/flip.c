@@ -32,6 +32,7 @@
 #include "flip/stall.h"
 #include "flip/still.h"
 #include "flip/story.h"
+#include "flip/subtitles.h"
 #include "flip/target.h"
 #include "flip/view.h"
 #include "flip/walk.h"
@@ -357,6 +358,7 @@ void flip_init(void)
 #ifdef BINK_FFMPEG
     tig_movie_cancel = flip_powering_off;
 #endif
+    flip_subtitles_init();
     flip_pad_init();
     tig_video_set_presenter(&presenter);
     tig_message_set_listener(&listener);

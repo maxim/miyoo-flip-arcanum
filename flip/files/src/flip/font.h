@@ -26,6 +26,9 @@ typedef struct FlipFontMetrics {
 
 FlipFontMetrics flip_font_metrics(int size);
 
+// The letter for one of Unicode's codepoints, or a question mark if we don't have it.
+unsigned char flip_font_letter(Uint32 codepoint);
+
 // How far the pen moves for a letter, given the one after it. Letters are in
 // Windows-1252, like all of the game's texts.
 float flip_font_advance(int size, unsigned char letter, unsigned char next);

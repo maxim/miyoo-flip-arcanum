@@ -1,0 +1,26 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-30
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/gmovie.c b/src/game/gmovie.c
+index ca63987ceef0cb60c06e0a4c1aede4eebd25bbd3..d897532a62b1fa59a25fcfaedb02d85f26f12ad7 100755
+--- a/src/game/gmovie.c
++++ b/src/game/gmovie.c
+@@ -2,6 +2,7 @@
+ 
+ #include <stdio.h>
+ 
++#include "flip/flip.h" // Flip:
+ #include "game/gsound.h"
+ #include "game/mes.h"
+ 
+@@ -108,7 +109,9 @@ void gmovie_play_path(const char* path, GameMovieFlags flags, int sound_track)
+ 
+     // Play the movie. This is a blocking call, which will return when movie
+     // playback ends.
++    flip_subtitles_open(path, sound_track); // Flip:
+     tig_movie_play(temp_path, movie_flags, sound_track);
++    flip_subtitles_close(); // Flip:
+ 
+     // Resume sound system.
+     gsound_unlock();

@@ -154,6 +154,15 @@ void flip_speech_show(int slot, int64_t obj, int type, const char* text);
 void flip_speech_hide(int slot);
 int flip_speech_duration(int slot, int duration);
 
+// The words of a film, or of the voice over a slide (subtitles.h). Open them before it
+// starts, for the voice with this number, say how far it is, and close them at the end.
+// Opening returns false if there's nothing to show, also while the player has them off.
+#define SUBTITLES_KEY "subtitles"
+bool flip_subtitles_exist(void);
+bool flip_subtitles_open(const char* media_path, int voice);
+void flip_subtitles_show(int ms);
+void flip_subtitles_close(void);
+
 // A number or a word that floats over someone's head, which the engine draws: how far
 // to move the box it rises in, so that it stays on the screen. `width` is the text's.
 SDL_Point flip_float_shift(int64_t obj, const TigRect* box, int width);
