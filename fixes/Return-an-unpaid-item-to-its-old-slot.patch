@@ -75,7 +75,7 @@ index f1c4871390a22f2a84f4678dfa035bb7146dd057..7a0b52954663fda2205768092cea9574
              }
          } else {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index be9e923be2297943b202441128e51205e5a61c01..0c0a589073c2c5b188e1adc7bee1d859e12c160d 100644
+index 8bd0359793a8771af83032d07f96e9a61e72ad4b..7c86c9363c3c401e8e0c5ee8ec37a9d9d06d5ee0 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -149,6 +149,7 @@ target_sources(arcanum-tests PRIVATE
@@ -86,7 +86,7 @@ index be9e923be2297943b202441128e51205e5a61c01..0c0a589073c2c5b188e1adc7bee1d859
      "test_interrupted_cast.c"
      "test_body_spell_turn_end.c"
      "test_aptitude_balance.c"
-@@ -1324,6 +1325,10 @@ target_link_options(arcanum-tests PRIVATE
+@@ -1327,6 +1328,10 @@ target_link_options(arcanum-tests PRIVATE
      # test_script: a create-object with no room, a fade-and-teleport's movie
      # (porting bugs #382, #386); and a harness object given a location.
      "-Wl,--wrap=target_find_displacement_loc"

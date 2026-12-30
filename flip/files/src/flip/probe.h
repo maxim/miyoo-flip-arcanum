@@ -7,7 +7,7 @@
 //
 //   state          the layer on top, what it says about itself, view, pointer
 //   place          the map, and the tile the character stands on
-//   near           everybody within 90 tiles, and who has something to sell
+//   near           everybody within 90 tiles, who is dead, and who has something to sell
 //   meet MODE NAME opens the inventory with one of them, by the InvenUiMode
 //   party          health, possessions, time and turn before and after a load
 //   pack           dragged state, item IDs and positions
@@ -94,6 +94,8 @@
 //   give PROTO [N]               puts something into the hero's pack, N times;
 //                                bullets and the like as one stack of N
 //   friends                      where the followers are, and how they are
+//   effects N                    how often each of the party has this effect
+//                                (rules/effect.mes), and their dexterity
 //   friend DX DY                 the first follower stands there
 //   trap PROTO DX DY [KIND] [hidden]  sets a trap the hero knows of, or that nobody
 //                                has noticed; KIND is one of game/trap.c's

@@ -37,3 +37,5 @@ Keep-the-shop-s-original-restock-deadline.patch
 Reuse-missing-art-and-bound-clipped-sprite-reads.patch
 Keep-moved-lights-out-of-stale-sector-lists.patch
 Let-Black-Root-s-mayor-recognize-dead-guards.patch
+Show-the-first-frame-if-an-art-lacks-the-named-one.patch
+Keep-two-walkers-from-ending-a-turn-on-one-tile.patch

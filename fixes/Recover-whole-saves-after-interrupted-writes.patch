@@ -460,10 +460,10 @@ index b44fd53f375ba97b59d34a28327182b5ef64d905..0752381d0529f2328fb93e1af750a824
  #define SAVE_TRANSACTION_DIR "save\\ce-save-transaction"
  #define SAVE_TRANSACTION_STAGE SAVE_TRANSACTION_DIR "\\new"
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index c90f7144ea21ac9a12aa41b15108008cad3658ed..707694a59daccf7702d1f580454e27c181aca2f2 100644
+index 16be6a92b6b0c7d62746936e622508004c6a9a37..259e57984de779f4b21d1bf22e5cac2d6e41bdd3 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -1287,6 +1287,10 @@ add_test(NAME arcanum-script-tests COMMAND arcanum-script-tests)
+@@ -1290,6 +1290,10 @@ add_test(NAME arcanum-script-tests COMMAND arcanum-script-tests)
  # Inject I/O faults at the real save transaction's boundaries. The wrappers
  # forward unchanged outside test_save_slot's explicitly armed fault windows.
  target_link_options(arcanum-tests PRIVATE

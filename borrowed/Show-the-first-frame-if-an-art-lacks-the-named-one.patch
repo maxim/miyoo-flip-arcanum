@@ -1,0 +1,255 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Max Chernyak <hello@max.engineer>
+Date: Wed, 30 Dec 2026 02:49:44 -0500
+Subject: [PATCH] Show the first frame if an art lacks the named one
+
+A mod can replace an art by one with fewer frames, while a save or
+another art still names a later one. Drawing or measuring that
+frame read past the end of the frame tables, and could crash.
+
+ginkokun, Sustainable Use License 1.0:
+https://github.com/adraenor/arcanum-modern/commit/74262b4f
+
+diff --git a/first_party/tig/src/art.c b/first_party/tig/src/art.c
+index eb57cc0cb99cba669dce17ff01cf2112cefc93c0..c1bc7a3ba37aff8ef55cf964201878d6d1c21544 100644
+--- a/first_party/tig/src/art.c
++++ b/first_party/tig/src/art.c
+@@ -207,6 +207,9 @@ typedef struct TigArtCacheEntry {
+ // is all `int` - and the original's own frame stride confirms it: 0x505A5A
+ // and 0x505A66 compute `frame*8 - frame`, i.e. 28 = 0x1C.
+ 
++static int art_frame_bound(int frame, int num_frames);
++static int art_frame_get(int cache_entry_index, tig_art_id_t art_id);
++static int art_roof_piece_get(int cache_entry_index, tig_art_id_t art_id);
+ static int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuffer** video_buffer_ptr);
+ static int tig_art_blt_flags_convert(unsigned int art_blt_flags, unsigned int* vb_blt_flags_ptr);
+ static int tig_art_cache_entry_blit(int cache_entry_index, TigArtBlitInfo* blit_info);
+@@ -1347,7 +1350,7 @@ int tig_art_pixel_color_get(tig_art_id_t art_id, int x, int y, unsigned int* col
+     cache_entry = &(tig_art_cache_entries[cache_entry_index]);
+ 
+     rotation = tig_art_id_rotation_get(art_id);
+-    frame = tig_art_id_frame_get(art_id);
++    frame = art_frame_get(cache_entry_index, art_id);
+ 
+     if (tig_art_mirroring_enabled) {
+         type = tig_art_type(art_id);
+@@ -1398,7 +1401,7 @@ int tig_art_hit_test(tig_art_id_t art_id, int x, int y)
+     }
+ 
+     rotation = tig_art_id_rotation_get(art_id);
+-    frame = tig_art_id_frame_get(art_id);
++    frame = art_frame_get(cache_entry_index, art_id);
+ 
+     if (tig_art_mirroring_enabled) {
+         type = tig_art_type(art_id);
+@@ -1480,7 +1483,7 @@ int tig_art_frame_data(tig_art_id_t art_id, TigArtFrameData* data)
+     }
+ 
+     rotation = tig_art_id_rotation_get(art_id);
+-    frame = tig_art_id_frame_get(art_id);
++    frame = art_frame_get(cache_entry_index, art_id);
+     type = tig_art_type(art_id);
+ 
+     mirrored = false;
+@@ -1543,7 +1546,7 @@ int tig_art_pixels_copy(tig_art_id_t art_id, uint8_t* dst, int pitch)
+     }
+ 
+     rotation = tig_art_id_rotation_get(art_id);
+-    v2 = tig_art_id_frame_get(art_id);
++    v2 = art_frame_get(cache_entry_index, art_id);
+     src = tig_art_cache_entries[cache_entry_index].pixels_tbl[rotation][v2];
+     width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][v2].width;
+     height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][v2].height;
+@@ -1586,7 +1589,7 @@ int sub_5033E0(tig_art_id_t art_id, int a2, int a3)
+     }
+ 
+     rotation = tig_art_id_rotation_get(art_id);
+-    frame = tig_art_id_frame_get(art_id);
++    frame = art_frame_get(cache_entry_index, art_id);
+ 
+     // NOTE: Initialize to keep compiler happy.
+     delta = 0;
+@@ -3064,6 +3067,7 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
+     int palette;
+     int rotation;
+     int frame;
++    int src_frame;
+     int rc;
+     art_size_t system_memory_size = 0;
+     art_size_t video_memory_size = 0;
+@@ -3130,8 +3134,9 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
+             }
+ 
+             for (; frame < 13; frame++) {
+-                vb_create_info.width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[0][frame - 9].width;
+-                vb_create_info.height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[0][frame - 9].height;
++                src_frame = art_frame_bound(frame - 9, tig_art_cache_entries[cache_entry_index].hdr.num_frames);
++                vb_create_info.width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[0][src_frame].width;
++                vb_create_info.height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[0][src_frame].height;
+                 // FIX (porting bug #348): bytes per pixel (0x5051f3, 0x50527c read
+                 // 0x604738, bpp / 8); CE charged bits, eight times the roof's size.
+                 video_memory_size += vb_create_info.width * vb_create_info.height * tig_art_bytes_per_pixel;
+@@ -3177,8 +3182,9 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
+             }
+ 
+             for (; frame < 13; frame++) {
+-                rect.width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][frame - 9].width;
+-                rect.height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][frame - 9].height;
++                src_frame = art_frame_bound(frame - 9, tig_art_cache_entries[cache_entry_index].hdr.num_frames);
++                rect.width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][src_frame].width;
++                rect.height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][src_frame].height;
+ 
+                 art_blit_info.art_id = tig_art_roof_id_piece_set(art_id, frame);
+                 art_blit_info.dst_video_buffer = tig_art_cache_entries[cache_entry_index].video_buffers[palette][rotation][frame];
+@@ -3197,7 +3203,7 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
+             tig_art_cache_entries[cache_entry_index].dirty[palette][rotation] = 0;
+         }
+ 
+-        frame = tig_art_roof_id_piece_get(art_id);
++        frame = art_roof_piece_get(cache_entry_index, art_id);
+     } else {
+         rotation = tig_art_id_rotation_get(art_id);
+         if (tig_art_mirroring_enabled
+@@ -3284,7 +3290,7 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
+             tig_art_cache_entries[cache_entry_index].dirty[palette][rotation] = 0;
+         }
+ 
+-        frame = tig_art_id_frame_get(art_id);
++        frame = art_frame_get(cache_entry_index, art_id);
+     }
+ 
+     *video_buffer_ptr = tig_art_cache_entries[cache_entry_index].video_buffers[palette][rotation][frame];
+@@ -3401,7 +3407,7 @@ int tig_art_cache_entry_blit(int cache_entry_index, TigArtBlitInfo* blit_info)
+     }
+ 
+     rotation = tig_art_id_rotation_get(blit_info->art_id);
+-    frame = tig_art_id_frame_get(blit_info->art_id);
++    frame = art_frame_get(cache_entry_index, blit_info->art_id);
+     palette = tig_art_id_palette_get(blit_info->art_id);
+ 
+     src_pixels = tig_art_cache_entries[cache_entry_index].pixels_tbl[rotation][frame];
+@@ -3563,7 +3569,7 @@ int art_blit(int cache_entry_index, TigArtBlitInfo* blit_info)
+     }
+ 
+     rotation = tig_art_id_rotation_get(blit_info->art_id);
+-    frame = tig_art_id_frame_get(blit_info->art_id);
++    frame = art_frame_get(cache_entry_index, blit_info->art_id);
+ 
+     art = &(tig_art_cache_entries[cache_entry_index]);
+     frm = &(art->hdr.frames_tbl[rotation][frame]);
+@@ -5845,6 +5851,36 @@ int art_blit(int cache_entry_index, TigArtBlitInfo* blit_info)
+     return TIG_OK;
+ }
+ 
++// Flip, from Renaissance 74262b4f: an ID can name a frame its art doesn't have, and
++// drawing it read past the end of the frame tables.
++// Returns `frame`, or the first frame if the art does not have that many.
++int art_frame_bound(int frame, int num_frames)
++{
++    return frame >= 0 && frame < num_frames ? frame : 0;
++}
++
++// Returns the frame of a loaded art to draw or measure for `art_id`. The id may
++// name a frame its art does not have, for example after the art was replaced by
++// a shorter one or by the placeholder. The id itself is left as it is.
++int art_frame_get(int cache_entry_index, tig_art_id_t art_id)
++{
++    return art_frame_bound(tig_art_id_frame_get(art_id),
++        tig_art_cache_entries[cache_entry_index].hdr.num_frames);
++}
++
++// Returns the piece to show for a roof ID. A roof has pieces 0 to 8 and flipped
++// copies of the first four as 9 to 12.
++int art_roof_piece_get(int cache_entry_index, tig_art_id_t art_id)
++{
++    int piece = art_frame_bound(art_frame_get(cache_entry_index, art_id), 9);
++
++    if ((tig_art_id_flags_get(art_id) & 1) != 0 && piece < 4) {
++        piece += 9;
++    }
++
++    return piece;
++}
++
+ // 0x51AA90
+ int tig_art_cache_entry_index_get(tig_art_id_t art_id)
+ {
+diff --git a/tests/test_art_cache.c b/tests/test_art_cache.c
+index 955b1a7f3a9657d27697205ad607ff9a33455ca3..51b9fd5b65af5fa450499eb79b5ffda47f6cf914 100644
+--- a/tests/test_art_cache.c
++++ b/tests/test_art_cache.c
+@@ -10,11 +10,11 @@
+ #define BADART REPO "/art/badart.art"
+ #define MOUSE REPO "/art/mouse.art"
+ 
+-static void write_art(const char* path)
++static void write_art_of(const char* path, int frames)
+ {
+-    // One rotation, one palette, three raw frames. The frames on either
++    // One rotation, one palette, up to three raw frames. The frames on either
+     // side make a read past the middle frame visible even without ASan.
+-    static const uint32_t header[33] = { TIG_ART_0x01, 10, 8, 1, 0, 0, 0, 0, 3 };
++    const uint32_t header[33] = { TIG_ART_0x01, 10, 8, 1, 0, 0, 0, 0, frames };
+     static const uint32_t palette[256] = { 0, 1, 2, 3, 4, 5 };
+     static const uint32_t frame[7] = { 2, 2, 4 };
+     static const uint8_t pixels[] = { 5, 5, 5, 5, 1, 2, 3, 4, 5, 5, 5, 5 };
+@@ -27,13 +27,18 @@ static void write_art(const char* path)
+     }
+     CHECK_INT(fwrite(header, sizeof(header), 1, stream), 1);
+     CHECK_INT(fwrite(palette, sizeof(palette), 1, stream), 1);
+-    for (i = 0; i < 3; i++) {
++    for (i = 0; i < frames; i++) {
+         CHECK_INT(fwrite(frame, sizeof(frame), 1, stream), 1);
+     }
+-    CHECK_INT(fwrite(pixels, sizeof(pixels), 1, stream), 1);
++    CHECK_INT(fwrite(pixels, 4 * frames, 1, stream), 1);
+     CHECK_INT(fclose(stream), 0);
+ }
+ 
++static void write_art(const char* path)
++{
++    write_art_of(path, 3);
++}
++
+ TEST(missing_art_is_cached_by_the_requested_path)
+ {
+     tig_art_id_t mouse;
+@@ -111,6 +116,30 @@ TEST(stretched_art_stops_at_the_frame_edge_after_clipping)
+     remove(MOUSE);
+ }
+ 
++// A mod can replace an art by one with fewer frames, while a save still names a later one.
++TEST(an_id_that_names_a_missing_frame_shows_the_first)
++{
++    TigArtFrameData data;
++    tig_art_id_t art_id;
++    uint8_t pixels[4] = { 0 };
++
++    write_art_of(MOUSE, 3);
++    CHECK_INT(tig_art_misc_id_create(TIG_ART_SYSTEM_MOUSE, 0, &art_id), TIG_OK);
++    art_id = tig_art_id_frame_set(art_id, 2);
++    CHECK_INT(tig_art_id_frame_get(art_id), 2);
++    tig_art_flush();
++    write_art_of(MOUSE, 1);
++
++    CHECK_INT(tig_art_frame_data(art_id, &data), TIG_OK);
++    CHECK_INT(data.width, 2);
++    CHECK_INT(data.height, 2);
++    CHECK_INT(tig_art_pixels_copy(art_id, pixels, 2), TIG_OK);
++    CHECK_INT(pixels[0], 5);
++    CHECK_INT(pixels[3], 5);
++    tig_art_flush();
++    remove(MOUSE);
++}
++
+ void test_art_cache_suite(void)
+ {
+     TigInitInfo init = { 0 };
+@@ -124,6 +153,7 @@ void test_art_cache_suite(void)
+ 
+     RUN(missing_art_is_cached_by_the_requested_path);
+     RUN(stretched_art_stops_at_the_frame_edge_after_clipping);
++    RUN(an_id_that_names_a_missing_frame_shows_the_first);
+ 
+     tig_art_exit();
+     tig_palette_exit();

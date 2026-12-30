@@ -277,10 +277,11 @@ static void write_npc(int64_t npc_obj, void* context)
     char name[200];
 
     object_examine(npc_obj, npc_obj, name);
-    fprintf(context, "%" PRId64 " %" PRId64 " %s%s\n",
+    fprintf(context, "%" PRId64 " %" PRId64 " %s%s%s\n",
         LOCATION_GET_X(location),
         LOCATION_GET_Y(location),
         name,
+        critter_is_dead(npc_obj) ? " (dead)" : "",
         critter_substitute_inventory_get(npc_obj) != OBJ_HANDLE_NULL ? " (sells)" : "");
 }
 

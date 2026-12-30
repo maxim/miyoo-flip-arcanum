@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-30
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/test_compare_fixes.c b/tests/test_compare_fixes.c
-index 4ae124f1141fa6f8582c6284df26e80f62bbc489..d18f1c01cc7228b7b84db678a36b7f0f2bc10fea 100644
+index e3e352deec0adb384e164f00c2abded4c521aea5..b4344417645e5e6a95b37381bfa114b4e92c3807 100644
 --- a/tests/test_compare_fixes.c
 +++ b/tests/test_compare_fixes.c
 @@ -797,6 +797,11 @@ static int poison_events;

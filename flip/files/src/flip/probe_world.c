@@ -25,6 +25,7 @@
 #include "game/area.h"
 #include "game/combat.h"
 #include "game/critter.h"
+#include "game/effect.h"
 #include "game/feature.h"
 #include "game/item.h"
 #include "game/location.h"
@@ -165,6 +166,29 @@ static void write_friends(FILE* stream)
             object_hp_current(node->obj), object_hp_max(node->obj),
             critter_fatigue_current(node->obj), critter_fatigue_max(node->obj),
             flip_is_busy(node->obj), combat_critter_is_combat_mode_active(node->obj), node->obj);
+    }
+    object_list_destroy(&followers);
+}
+
+static void write_effects(FILE* stream, int64_t obj, int effect)
+{
+    char name[64];
+
+    flip_thing_name(obj, name, sizeof(name));
+    fprintf(stream, "%s effects=%d dexterity=%d/%d\n", name, effect_count_effects_of_type(obj, effect),
+        stat_level_get(obj, STAT_DEXTERITY), stat_base_get(obj, STAT_DEXTERITY));
+}
+
+// How often each of the party has this effect, by its number in rules/effect.mes.
+static void write_party_effects(FILE* stream, int effect)
+{
+    ObjectList followers;
+    ObjectNode* node;
+
+    write_effects(stream, flip_hero(), effect);
+    object_list_all_followers(flip_hero(), &followers);
+    for (node = followers.head; node != NULL; node = node->next) {
+        write_effects(stream, node->obj, effect);
     }
     object_list_destroy(&followers);
 }
@@ -793,6 +817,8 @@ bool flip_probe_world(const char* line, FILE* stream)
         spawn(stream, line + 6);
     } else if (strcmp(line, "friends") == 0) {
         write_friends(stream);
+    } else if (strncmp(line, "effects ", 8) == 0) {
+        write_party_effects(stream, SDL_atoi(line + 8));
     } else if (strncmp(line, "friend ", 7) == 0) {
         put_friend(stream, line + 7);
     } else if (strncmp(line, "trouble ", 8) == 0) {

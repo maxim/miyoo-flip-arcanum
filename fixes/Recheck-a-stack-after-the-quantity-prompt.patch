@@ -85,7 +85,7 @@ index 3306f139d5258fe41ee5f89bba0b47523a3b40f1..f1c4871390a22f2a84f4678dfa035bb7
      pkt->type = 81;
      pkt->field_5C = inven_ui_pending_cost;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index d6ec0452e981701393e49c642a333476cfbc3bc8..be9e923be2297943b202441128e51205e5a61c01 100644
+index 4785061d69c6801d70fa33ed46dfee40dd25dda2..8bd0359793a8771af83032d07f96e9a61e72ad4b 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -136,6 +136,7 @@ target_compile_definitions(arcanum-tests PRIVATE ARCANUM_TESTS_GNU_LINK=1)
@@ -96,7 +96,7 @@ index d6ec0452e981701393e49c642a333476cfbc3bc8..be9e923be2297943b202441128e51205
      "test_save_bounds.c"
      "test_ai_memo.c"
      "test_combat_order.c"
-@@ -1077,6 +1078,10 @@ set(INVEN_UI_TEST_DATA
+@@ -1080,6 +1081,10 @@ set(INVEN_UI_TEST_DATA
  )
  set(INVEN_UI_TEST_OBJ "${CMAKE_CURRENT_BINARY_DIR}/inven_ui_globalized.o")
  set(_inven_ui_globalize_args "")

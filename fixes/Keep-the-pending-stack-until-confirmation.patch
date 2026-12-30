@@ -35,7 +35,7 @@ index 7a0b52954663fda2205768092cea9574147d2ed5..382a995c53f5d07d3015031d52963e3e
  
      if (target_obj == inven_ui_drag_source_obj) {
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 0c0a589073c2c5b188e1adc7bee1d859e12c160d..c70d1c5ccfc3c70d519a159985fc3c9d371a1ad8 100644
+index 7c86c9363c3c401e8e0c5ee8ec37a9d9d06d5ee0..6ab43113617c0fee348231b70f9db159c032c57e 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -158,6 +158,7 @@ target_sources(arcanum-tests PRIVATE
@@ -46,7 +46,7 @@ index 0c0a589073c2c5b188e1adc7bee1d859e12c160d..c70d1c5ccfc3c70d519a159985fc3c9d
  )
  
  # The CE half of the emulation differential. Driven by
-@@ -1063,9 +1064,11 @@ add_dependencies(arcanum-tests arcanum-art-test-obj)
+@@ -1066,9 +1067,11 @@ add_dependencies(arcanum-tests arcanum-art-test-obj)
  # three handles it reads are `static`; `test_compare_fixes.c` sets the handles
  # and calls the check directly.
  set(INVEN_UI_TEST_STATICS
@@ -58,7 +58,7 @@ index 0c0a589073c2c5b188e1adc7bee1d859e12c160d..c70d1c5ccfc3c70d519a159985fc3c9d
      inven_ui_drag_source_obj
      inven_ui_pc_obj
      inven_ui_target_obj
-@@ -1310,6 +1313,11 @@ target_link_options(arcanum-tests PRIVATE
+@@ -1313,6 +1316,11 @@ target_link_options(arcanum-tests PRIVATE
      "-Wl,--wrap=mes_get_msg"
      "-Wl,--wrap=tf_add"
      "-Wl,--wrap=combat_observer_attack_started"

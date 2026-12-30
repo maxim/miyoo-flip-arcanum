@@ -1,12 +1,12 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-28
+Date: 2026-12-30
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/test_imports.c b/tests/test_imports.c
-index ff0647241e8b6cc7203554796d4ecedff04f7940..c5874eb7cfe7b9e0d46dbe5a3105135eb8c28d79 100644
+index 6b90366e90717bc93208ce4ef4cea20a86d59174..704bef8b7a92a3e67513ee6aae551306989fd4c3 100644
 --- a/tests/test_imports.c
 +++ b/tests/test_imports.c
-@@ -536,6 +536,135 @@ TEST(a_drop_that_fails_costs_nothing)
+@@ -604,6 +604,135 @@ TEST(a_drop_that_fails_costs_nothing)
      obj_harness_destroy(pc);
  }
  
@@ -142,7 +142,7 @@ index ff0647241e8b6cc7203554796d4ecedff04f7940..c5874eb7cfe7b9e0d46dbe5a3105135e
  static DateTime due;
  static int restocks;
  
-@@ -572,6 +701,10 @@ TEST(revisiting_a_shop_keeps_its_restock_deadline)
+@@ -640,6 +769,10 @@ TEST(revisiting_a_shop_keeps_its_restock_deadline)
  
  void test_imports_suite(void)
  {

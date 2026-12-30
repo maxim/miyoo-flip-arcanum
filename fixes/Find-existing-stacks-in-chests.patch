@@ -170,7 +170,7 @@ index 382a995c53f5d07d3015031d52963e3e2903d81a..3c1ba23386d0cb67ca02e99815243b65
                          int sound_id = sfx_item_sound(ammo_obj, v1, OBJ_HANDLE_NULL, ITEM_SOUND_PICKUP);
                          mp_gsound_play_sfx_for_obj(v6, sound_id);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index c70d1c5ccfc3c70d519a159985fc3c9d371a1ad8..ebd5e9ca6c6aaf45887eb4d46944a5caa47a2dd7 100644
+index 6ab43113617c0fee348231b70f9db159c032c57e..6f3403b93e1968e4ea2d032f517cd3ebdd891869 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -140,6 +140,7 @@ target_sources(arcanum-tests PRIVATE

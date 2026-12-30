@@ -112,7 +112,7 @@ index 318f572d2def4f18623be78c30cadaf6bf95c8f1..6f423743ef26cd4a7f98641082b93b01
  void set_follower_skills(bool enabled);
  void skill_pick_best_follower(SkillInvocation* skill_invocation);
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 707694a59daccf7702d1f580454e27c181aca2f2..8b2f0b38eb31250f886b5bd969c0c2c3358a6fed 100644
+index 259e57984de779f4b21d1bf22e5cac2d6e41bdd3..6dd2496cba81fb00e88b4b27826820f1fd94901c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -152,6 +152,7 @@ target_sources(arcanum-tests PRIVATE
