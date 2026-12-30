@@ -3,7 +3,7 @@ Bound-sector-locks-in-rectangle-searches.patch
 Let-turns-end-while-a-door-waits-to-close.patch
 Walk-into-range-before-using-a-salve.patch
 Avoid-inserting-a-dragged-item-twice.patch
-Refund-a-basic-skill-point-only-once.patch
+Refund-a-basic-skill-point-only-once.patch https://github.com/zsogg/arcanum-ce.combat/pull/3
 Preserve-settings-when-writing-fails.patch
 Return-to-the-load-list-after-a-damaged-save.patch
 Recover-whole-saves-after-interrupted-writes.patch
