@@ -3,7 +3,7 @@ Date: 2026-12-27
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/skill_ui.c b/src/ui/skill_ui.c
-index 40e34bfd48eae9a5ed41e510ccc36211ac1026f0..175220d6978bbe0522bcecc48c6a04b77c548636 100644
+index 6e08086e36b3039d394212b8a1dc2078c8492138..1fae4c47136b28119f7c4c36eb381c479bf5d7cf 100644
 --- a/src/ui/skill_ui.c
 +++ b/src/ui/skill_ui.c
 @@ -1,5 +1,6 @@
