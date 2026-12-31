@@ -1,6 +1,6 @@
 # For AI agents
 
-This repo turns a player's own copy of *Arcanum: Of Steamworks and Magick Obscura* into a game folder for the Miyoo Flip, a small handheld with spruceOS. It holds scripts, and patches for [Arcanum CE Combat](https://github.com/zsogg/arcanum-ce.combat), an engine whose source is public, but which may only be passed on free of charge and for non-commercial purposes. It holds no game. Read [README.md](README.md) too: it has the buttons, the mods, and how to remove the game.
+This repo turns a player's own copy of *Arcanum: Of Steamworks and Magick Obscura* into a game folder for the Miyoo Flip, a small handheld with spruceOS. It holds scripts and handheld patches for [Arcanum CE: Community Fixes](https://github.com/maxim/arcanum-ce), an engine whose source is public, but which may only be passed on free of charge and for non-commercial purposes. It holds no game. Read [README.md](README.md) too: it has the buttons, the mods, and how to remove the game.
 
 ## Rules
 
@@ -94,22 +94,7 @@ The game is in the Flip's list of Ports. It worked if the menu comes up. Holding
 
 ## Take only some of the changes
 
-`fixes/` and `borrowed/` have one patch for each fix, made for the version of the engine in `upstream.env`. The text at the top of each says what was wrong. `flip/` needs all of them.
-
-To get the engine with the fixes and nothing for the Flip, in `engine/`:
-
-```sh
-./prepare fixes
-```
-
-To put one fix on the player's own copy of the engine:
-
-```sh
-git -C PATH_TO_ENGINE apply --check --exclude='tests/*' "$PWD/fixes/NAME.patch"
-git -C PATH_TO_ENGINE apply --exclude='tests/*' "$PWD/fixes/NAME.patch"
-```
-
-The first command only tries it. The patches in `borrowed/` add to the same test files, so without `--exclude` most of them only apply in order. If `fixes/series` says `after=OTHER.patch` behind a fix, apply the other one first. The fixes for repairs, identification and barter only handle a payment that the engine itself reports as failed. For missing purses and failed credits, also apply `borrowed/Check-both-purses-before-transferring-gold.patch`. If a patch doesn't fit another version of the engine, add `--3way`, or make the change by hand and say so.
+The [desktop engine](https://github.com/maxim/arcanum-ce) already contains the portable fixes as individual commits. See its [source history](https://github.com/maxim/arcanum-ce/tree/main/history) for credits and dependencies. Do not reapply the old patch series. `upstream.env` pins the tested desktop revision; `./prepare fixes` checks it out in `engine/` without the handheld changes. For desktop play, follow that engine's README. The Combat release in `package` supplies optional mod data, not the engine.
 
 To compile any copy of the engine for the Flip:
 
@@ -117,7 +102,7 @@ To compile any copy of the engine for the Flip:
 SOURCE=PATH_TO_ENGINE OUT=PATH_FOR_THE_RESULT ./build
 ```
 
-The version for the Flip needs all of them, because the patches in `flip/` are made on top. To leave one out, take it out by hand in `engine/`, as under the next heading.
+Use `./prepare` without arguments to include the port before compiling a custom handheld engine.
 
 ## Change something
 

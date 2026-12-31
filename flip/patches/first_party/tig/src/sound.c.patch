@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-30
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/src/sound.c b/first_party/tig/src/sound.c
-index 3afe63624506f9ba0dfc72c6ec503b85992cbae3..670625c99022334e69875939659e24887c8cf66a 100755
+index 3afe63624506f9ba0dfc72c6ec503b85992cbae3..670625c99022334e69875939659e24887c8cf66a 100644
 --- a/first_party/tig/src/sound.c
 +++ b/first_party/tig/src/sound.c
 @@ -828,6 +828,20 @@ bool tig_sound_is_playing(tig_sound_handle_t sound_handle)

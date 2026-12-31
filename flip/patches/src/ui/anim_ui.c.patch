@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/anim_ui.c b/src/ui/anim_ui.c
-index fdf9c93c945c62e8915194c38db30c42bbc1ba32..6f8440993caea80464a3a221e0fbd98b56d5d376 100755
+index fdf9c93c945c62e8915194c38db30c42bbc1ba32..6f8440993caea80464a3a221e0fbd98b56d5d376 100644
 --- a/src/ui/anim_ui.c
 +++ b/src/ui/anim_ui.c
 @@ -1,5 +1,6 @@

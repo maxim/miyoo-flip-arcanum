@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-25
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/src/video.c b/first_party/tig/src/video.c
-index 06b67e79ca123f0db0eb436b104d3fa2968bb075..15c9bc154eca6666dbbee9a629384cc9fc5c0b19 100755
+index 06b67e79ca123f0db0eb436b104d3fa2968bb075..15c9bc154eca6666dbbee9a629384cc9fc5c0b19 100644
 --- a/first_party/tig/src/video.c
 +++ b/first_party/tig/src/video.c
 @@ -88,6 +88,9 @@ static int dword_6103A4;

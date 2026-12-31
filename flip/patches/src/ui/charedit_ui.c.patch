@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/charedit_ui.c b/src/ui/charedit_ui.c
-index d783576fcc4a988b705d37c505254ed91c9c194c..8968d7206831cc03810ac6935e060fcafcbc49fa 100755
+index d783576fcc4a988b705d37c505254ed91c9c194c..8968d7206831cc03810ac6935e060fcafcbc49fa 100644
 --- a/src/ui/charedit_ui.c
 +++ b/src/ui/charedit_ui.c
 @@ -4004,3 +4004,130 @@ void charedit_error_skill_at_min(void)

@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/object.h b/src/game/object.h
-index 295b49c7fcf98469c031252cd93bef982c10a61e..faea907135ca216d93ed87cc718afbac26d901e7 100755
+index 295b49c7fcf98469c031252cd93bef982c10a61e..faea907135ca216d93ed87cc718afbac26d901e7 100644
 --- a/src/game/object.h
 +++ b/src/game/object.h
 @@ -116,6 +116,9 @@ void object_draw(GameDrawInfo* draw_info);

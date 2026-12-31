@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/include/tig/window.h b/first_party/tig/include/tig/window.h
-index d972672ce3f65b6cdfc46013bbab48f62ffc9e4d..0f976e8a26fab440d8ac0ac44ad32738df6be077 100755
+index d972672ce3f65b6cdfc46013bbab48f62ffc9e4d..0f976e8a26fab440d8ac0ac44ad32738df6be077 100644
 --- a/first_party/tig/include/tig/window.h
 +++ b/first_party/tig/include/tig/window.h
 @@ -87,6 +87,17 @@ typedef struct TigWindowModalDialogInfo {

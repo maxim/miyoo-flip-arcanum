@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/written_ui.c b/src/ui/written_ui.c
-index 31fce2aac6c374ddc21a097896169a2f31fc03a5..87b55cf72faf17e00dc51316590c4fa6c90a158d 100755
+index 31fce2aac6c374ddc21a097896169a2f31fc03a5..87b55cf72faf17e00dc51316590c4fa6c90a158d 100644
 --- a/src/ui/written_ui.c
 +++ b/src/ui/written_ui.c
 @@ -1288,3 +1288,82 @@ void written_ui_newspaper_headline(int num, char* str)

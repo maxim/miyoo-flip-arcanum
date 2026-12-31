@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/charedit_ui.h b/src/ui/charedit_ui.h
-index 609c0f49cde4e59f442af7ec2901c4214d066871..9538be19465dfbf1cbc9cad3c2ff202e72ba15ea 100755
+index 609c0f49cde4e59f442af7ec2901c4214d066871..9538be19465dfbf1cbc9cad3c2ff202e72ba15ea 100644
 --- a/src/ui/charedit_ui.h
 +++ b/src/ui/charedit_ui.h
 @@ -26,4 +26,31 @@ void charedit_error_not_enough_stat(int stat);

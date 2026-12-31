@@ -25,14 +25,23 @@ docker info > /dev/null 2>&1 || fail "Docker isn't running. Start it and try aga
 image=arcanum-flip-build:$(git hash-object "$here/Dockerfile" | cut -c1-12)
 docker image inspect "$image" > /dev/null 2>&1 || fail "The image to build in is missing. Run ./build first."
 
-# These come from their authors, at exactly these versions. The mods for the
-# engine are only in its releases, not in its source.
-source "$here/upstream.env"
+# The desktop engine has no mod data. Keep Combat's bundle revision
+# independent of the engine commit in upstream.env.
+mods_commit=1c8c5d985e8eb4af7b506bd24f1aee80bb705228
 downloads=$here/downloads
 mkdir -p "$downloads"
 
 get() { # ADDRESS SHA-256 FILE
-  [ ! -f "$downloads/$3" ] || return 0
+  if [ -f "$downloads/$3" ]; then
+    # A new engine needn't mean new mod data, and a new mod pin may
+    # reuse a filename. Check cached inputs before unpacking them too.
+    if command -v sha256sum >/dev/null; then
+      sum=$(sha256sum < "$downloads/$3")
+    else
+      sum=$(shasum -a 256 < "$downloads/$3")
+    fi
+    [ "${sum%% *}" != "$2" ] || return 0
+  fi
   echo "Downloading $3"
   docker run --rm --platform linux/arm64 --user "$(id -u):$(id -g)" -v "$downloads:/downloads" "$image" \
     sh -c 'download "$1" "$2" "/downloads/$3.part" && mv "/downloads/$3.part" "/downloads/$3"' - "$@" ||
@@ -40,7 +49,7 @@ get() { # ADDRESS SHA-256 FILE
 }
 get https://github.com/Dergash/arcanum-uap-hotfixes/releases/download/1.2.1/uap-hotfixes-ce.zip \
   6b0f8a86c2c690c92e5c3419a59552cdedcd9b92b70ae967edc6c3d9d1921d32 uap-hotfixes-ce-1.2.1.zip
-get "https://raw.githubusercontent.com/zsogg/arcanum-ce.combat/$commit/arcanum-ce-r6-beta-linux-x64.tar.gz" \
+get "https://raw.githubusercontent.com/zsogg/arcanum-ce.combat/$mods_commit/arcanum-ce-r6-beta-linux-x64.tar.gz" \
   aa9fb3b9c068f18cb18a9a6469b3ef79b56a609c108978e4efc074c504c68308 arcanum-ce-r6-beta-linux-x64.tar.gz
 
 # Dergash's dialogue and ambient sound fixes since 1.2.1.

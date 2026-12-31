@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/follower_ui.h b/src/ui/follower_ui.h
-index cf54bb5d6642b5846850d459c201a9a64b20574b..5148a5bf346fbf27ec527781f8919c4ba9556e47 100755
+index cf54bb5d6642b5846850d459c201a9a64b20574b..5148a5bf346fbf27ec527781f8919c4ba9556e47 100644
 --- a/src/ui/follower_ui.h
 +++ b/src/ui/follower_ui.h
 @@ -18,4 +18,10 @@ void follower_ui_refresh(void);

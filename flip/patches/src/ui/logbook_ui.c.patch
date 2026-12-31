@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/logbook_ui.c b/src/ui/logbook_ui.c
-index 050cc2fe6347403a4da52c2c20f97013aea2b368..1136bd4c824ddb99173b5f7316e44e9b2af921c5 100755
+index 050cc2fe6347403a4da52c2c20f97013aea2b368..1136bd4c824ddb99173b5f7316e44e9b2af921c5 100644
 --- a/src/ui/logbook_ui.c
 +++ b/src/ui/logbook_ui.c
 @@ -1827,3 +1827,71 @@ void logbook_ui_check(void)

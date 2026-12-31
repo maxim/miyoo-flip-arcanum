@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-25
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/wmap_ui.h b/src/ui/wmap_ui.h
-index 83c60662debeafbf19611b4d3fad563d09a7edb3..2b6eedff9f7894d1cd49a3a7a8610ece1994d93d 100755
+index 83c60662debeafbf19611b4d3fad563d09a7edb3..2b6eedff9f7894d1cd49a3a7a8610ece1994d93d 100644
 --- a/src/ui/wmap_ui.h
 +++ b/src/ui/wmap_ui.h
 @@ -23,4 +23,85 @@ bool wmap_ui_bkg_process_callback(TimeEvent* timeevent);

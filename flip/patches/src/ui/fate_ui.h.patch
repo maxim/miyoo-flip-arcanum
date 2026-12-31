@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/fate_ui.h b/src/ui/fate_ui.h
-index 0ba27998492c6c355393827d9419e848bad43618..987196f8f24bd412cab2093db4c7a23cc485ca03 100755
+index 0ba27998492c6c355393827d9419e848bad43618..987196f8f24bd412cab2093db4c7a23cc485ca03 100644
 --- a/src/ui/fate_ui.h
 +++ b/src/ui/fate_ui.h
 @@ -8,5 +8,11 @@ void fate_ui_reset(void);

@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/spell_ui.c b/src/ui/spell_ui.c
-index b31ebfe90b1436b39b12a8d8044f4a8a5a9c710a..e66ecec22f057bf5bb8077f43195e71a0390342a 100755
+index b31ebfe90b1436b39b12a8d8044f4a8a5a9c710a..e66ecec22f057bf5bb8077f43195e71a0390342a 100644
 --- a/src/ui/spell_ui.c
 +++ b/src/ui/spell_ui.c
 @@ -1,5 +1,6 @@

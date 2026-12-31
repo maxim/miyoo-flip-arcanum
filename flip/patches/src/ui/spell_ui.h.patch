@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/spell_ui.h b/src/ui/spell_ui.h
-index e3fe32d0984d74c799893c2b0abd6644c3ae66d7..7af98722aab813151cf6b9bc13f35fc2cb1ba3d1 100755
+index e3fe32d0984d74c799893c2b0abd6644c3ae66d7..7af98722aab813151cf6b9bc13f35fc2cb1ba3d1 100644
 --- a/src/ui/spell_ui.h
 +++ b/src/ui/spell_ui.h
 @@ -28,6 +28,7 @@ void spell_ui_maintain_click(int slot);

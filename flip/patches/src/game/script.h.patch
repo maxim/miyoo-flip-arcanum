@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/script.h b/src/game/script.h
-index 152e9ddf80b9e6f00d7687744ad0c8df15d26bd3..8e0759cfd26973290dd6be2c2645881f0b273e67 100755
+index 152e9ddf80b9e6f00d7687744ad0c8df15d26bd3..8e0759cfd26973290dd6be2c2645881f0b273e67 100644
 --- a/src/game/script.h
 +++ b/src/game/script.h
 @@ -393,6 +393,16 @@ bool script_file_load_code(TigFile* stream, ScriptFile* script_file);

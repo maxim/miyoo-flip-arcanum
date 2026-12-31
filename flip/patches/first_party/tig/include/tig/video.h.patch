@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-25
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/include/tig/video.h b/first_party/tig/include/tig/video.h
-index bf032a8a3411afbbfc2895a62f961c2235c8bbc3..c5e7813c975358e0c79e71e0d243a14c6088a64c 100755
+index bf032a8a3411afbbfc2895a62f961c2235c8bbc3..c5e7813c975358e0c79e71e0d243a14c6088a64c 100644
 --- a/first_party/tig/include/tig/video.h
 +++ b/first_party/tig/include/tig/video.h
 @@ -105,6 +105,33 @@ typedef struct TigVideoBufferSaveToBmpInfo {

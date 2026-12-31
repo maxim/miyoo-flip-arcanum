@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/gfade.c b/src/game/gfade.c
-index b6bfae1aee6eac3491a38866e892bda52174b23f..1c4766d9ee9c95fe394b3204231b489559208b2e 100755
+index b6bfae1aee6eac3491a38866e892bda52174b23f..1c4766d9ee9c95fe394b3204231b489559208b2e 100644
 --- a/src/game/gfade.c
 +++ b/src/game/gfade.c
 @@ -1,5 +1,6 @@

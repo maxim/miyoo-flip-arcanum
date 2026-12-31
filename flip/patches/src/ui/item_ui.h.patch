@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/item_ui.h b/src/ui/item_ui.h
-index 45bf7179b577f15d2a27efb4322949a04f3f9902..d941ff73fe352094deda45e9825a12006d2ea4c1 100755
+index 45bf7179b577f15d2a27efb4322949a04f3f9902..d941ff73fe352094deda45e9825a12006d2ea4c1 100644
 --- a/src/ui/item_ui.h
 +++ b/src/ui/item_ui.h
 @@ -8,6 +8,7 @@ bool item_ui_init(GameInitInfo* init_info);

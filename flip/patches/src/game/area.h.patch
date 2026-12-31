@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-25
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/area.h b/src/game/area.h
-index 03c1019d4011142522f680de11f7590341661ad2..bb3944ee03cabfaa8e459b9b6370999be7af91e4 100755
+index 03c1019d4011142522f680de11f7590341661ad2..bb3944ee03cabfaa8e459b9b6370999be7af91e4 100644
 --- a/src/game/area.h
 +++ b/src/game/area.h
 @@ -16,6 +16,7 @@ int area_count(void);

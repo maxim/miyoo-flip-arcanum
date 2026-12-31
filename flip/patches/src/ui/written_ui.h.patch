@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/written_ui.h b/src/ui/written_ui.h
-index 85d4068576e7b6a7f24a20ed10f681672925920f..62f922e75a737c219ac8449603a4e154c9171e8d 100755
+index 85d4068576e7b6a7f24a20ed10f681672925920f..62f922e75a737c219ac8449603a4e154c9171e8d 100644
 --- a/src/ui/written_ui.h
 +++ b/src/ui/written_ui.h
 @@ -11,4 +11,12 @@ void written_ui_start_type(WrittenType written_type, int num);

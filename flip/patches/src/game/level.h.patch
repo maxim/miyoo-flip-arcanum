@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/level.h b/src/game/level.h
-index 733ec3b6c79747390369f2af7aa9701280d89628..2166198e46e0c2982622344febbe96cb75aadff8 100755
+index 733ec3b6c79747390369f2af7aa9701280d89628..2166198e46e0c2982622344febbe96cb75aadff8 100644
 --- a/src/game/level.h
 +++ b/src/game/level.h
 @@ -12,6 +12,9 @@ int auto_level_scheme_get(int64_t obj);

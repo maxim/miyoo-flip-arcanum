@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/follower_ui.c b/src/ui/follower_ui.c
-index 76e180c99a76e5be0270199430187187fc1a4638..805d1f02153086639912de50ed57dfcc3e6ec2bf 100755
+index 76e180c99a76e5be0270199430187187fc1a4638..805d1f02153086639912de50ed57dfcc3e6ec2bf 100644
 --- a/src/ui/follower_ui.c
 +++ b/src/ui/follower_ui.c
 @@ -181,6 +181,7 @@ static bool follower_ui_message_filter(TigMessage* msg);

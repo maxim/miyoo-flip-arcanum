@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/level.c b/src/game/level.c
-index 38bf0b9962dcfa9f2593e296bafdcddd2c0f8ad7..0a0b9627662007c6dcc9b6f78bb91a8236a2ed81 100755
+index 38bf0b9962dcfa9f2593e296bafdcddd2c0f8ad7..0a0b9627662007c6dcc9b6f78bb91a8236a2ed81 100644
 --- a/src/game/level.c
 +++ b/src/game/level.c
 @@ -1282,3 +1282,43 @@ void record_attribute_change(const char* str, int score)

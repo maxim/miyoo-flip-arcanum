@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-28
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/sector.c b/src/game/sector.c
-index b74ce11ff420ce3bfe9e206fff91e5373748646f..5b540101d6021c9e452273af0302db6aa0a8ec1b 100755
+index b74ce11ff420ce3bfe9e206fff91e5373748646f..5b540101d6021c9e452273af0302db6aa0a8ec1b 100644
 --- a/src/game/sector.c
 +++ b/src/game/sector.c
 @@ -3,6 +3,7 @@

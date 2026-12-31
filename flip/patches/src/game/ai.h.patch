@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/ai.h b/src/game/ai.h
-index 95456d153a138f4a5b02d57aae63acf2be11fd6c..7578d71909f96f355b294e74add673ab4beeb713 100755
+index 95456d153a138f4a5b02d57aae63acf2be11fd6c..7578d71909f96f355b294e74add673ab4beeb713 100644
 --- a/src/game/ai.h
 +++ b/src/game/ai.h
 @@ -231,6 +231,8 @@ void ai_fight_memos_forget(void);

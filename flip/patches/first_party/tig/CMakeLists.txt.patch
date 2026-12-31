@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/CMakeLists.txt b/first_party/tig/CMakeLists.txt
-index 51670fa15feb4942025477868b8179996d0f94c7..e6037c570f117ebbf405af854a619d26f063f07a 100755
+index 51670fa15feb4942025477868b8179996d0f94c7..e6037c570f117ebbf405af854a619d26f063f07a 100644
 --- a/first_party/tig/CMakeLists.txt
 +++ b/first_party/tig/CMakeLists.txt
 @@ -58,6 +58,7 @@ set(SRCS

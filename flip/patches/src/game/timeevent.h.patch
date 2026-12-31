@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-25
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/timeevent.h b/src/game/timeevent.h
-index 5740add2ab85f8983fd8b0efce9117b2a9499047..39ace8d2264184c0656852429b25880b4e29ca64 100755
+index 5740add2ab85f8983fd8b0efce9117b2a9499047..39ace8d2264184c0656852429b25880b4e29ca64 100644
 --- a/src/game/timeevent.h
 +++ b/src/game/timeevent.h
 @@ -108,6 +108,8 @@ typedef struct TimeEventFuncs {

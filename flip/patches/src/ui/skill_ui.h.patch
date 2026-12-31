@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/skill_ui.h b/src/ui/skill_ui.h
-index 73b75ee143827d36b201ee9408f977cfb6d4a525..2c14452e14a8c581dc5050e2665f7ba00d3380b1 100755
+index 73b75ee143827d36b201ee9408f977cfb6d4a525..2c14452e14a8c581dc5050e2665f7ba00d3380b1 100644
 --- a/src/ui/skill_ui.h
 +++ b/src/ui/skill_ui.h
 @@ -12,6 +12,11 @@ int skill_ui_icon_art_num(int index);

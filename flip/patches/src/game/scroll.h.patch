@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/scroll.h b/src/game/scroll.h
-index 0effc46e0ba15db2f33d5bc3b24263ac0aefca6e..8b3aa30aa5f31f890cf9343d9c49fc9a2f0a095b 100755
+index 0effc46e0ba15db2f33d5bc3b24263ac0aefca6e..8b3aa30aa5f31f890cf9343d9c49fc9a2f0a095b 100644
 --- a/src/game/scroll.h
 +++ b/src/game/scroll.h
 @@ -39,4 +39,6 @@ int scroll_distance_get(void);

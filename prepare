@@ -5,8 +5,19 @@
 # engine/ starts over every time, so don't keep your own edits there.
 set -euo pipefail
 cd "$(dirname "$0")"
+overlay_only=
 source upstream.env
 
+if [ "$overlay_only" ]; then
+  # A partial clone may still need blobs from the previous upstream when
+  # changing its sparse checkout. Never redirect those requests to a fork
+  # with an independent history or remove somebody's work in the old tree.
+  old=$(git -C engine config --local --get remote.origin.url 2>/dev/null || :)
+  if [ -d engine/.git ] && [ "$old" != "$url" ]; then
+    echo 'The engine source changed. Move engine/ outside this checkout, then run again.' >&2
+    exit 1
+  fi
+fi
 [ -d engine/.git ] || git init -q engine
 cd engine
 if ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
@@ -38,8 +49,12 @@ stack() {
   done < "../$1/series"
 }
 
-stack borrowed
-stack fixes
+# The desktop fork already contains the portable changes. A downloaded
+# archive unpacked over an old checkout may still have the retired files.
+if [ ! "$overlay_only" ]; then
+  stack borrowed
+  stack fixes
+fi
 [ "${1:-}" = fixes ] && exit
 
 if [ -d ../flip/patches ]; then

@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/cyclic_ui.c b/src/ui/cyclic_ui.c
-index 62d56fdaf42551c9a763f8e63bc49cdfc5fe3635..68e5e9be6cf83bf3a69ebc6121a25c18b2a125fc 100755
+index 62d56fdaf42551c9a763f8e63bc49cdfc5fe3635..68e5e9be6cf83bf3a69ebc6121a25c18b2a125fc 100644
 --- a/src/ui/cyclic_ui.c
 +++ b/src/ui/cyclic_ui.c
 @@ -998,3 +998,52 @@ void cycle_right(CyclicUiControl* ctrl)

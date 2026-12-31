@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/bink_compat/CMakeLists.txt b/first_party/bink_compat/CMakeLists.txt
-index b6f3c02eddd0f5d1293a8ef76697c9daf6621493..93c1c717621f4e502d7154ff49931053246b0bce 100755
+index b6f3c02eddd0f5d1293a8ef76697c9daf6621493..93c1c717621f4e502d7154ff49931053246b0bce 100644
 --- a/first_party/bink_compat/CMakeLists.txt
 +++ b/first_party/bink_compat/CMakeLists.txt
 @@ -1,9 +1,15 @@

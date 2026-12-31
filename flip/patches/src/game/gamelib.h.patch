@@ -1,0 +1,21 @@
+From: Max Chernyak <hello@max.engineer>
+Date: 2026-12-31
+Subject: Changes for the Miyoo Flip
+
+diff --git a/src/game/gamelib.h b/src/game/gamelib.h
+index 796a044da3e529591e3249ad95c7c40f99dce480..26ffa1481135e955711b937269eac82efd4c3aea 100644
+--- a/src/game/gamelib.h
++++ b/src/game/gamelib.h
+@@ -5,9 +5,9 @@
+ #include "game/settings.h"
+ #include "game/timeevent.h"
+ 
+-// Keep experimental campaigns separate from both retail and Combat.
+-#define GAMELIB_CE_SAVE_DIR "SaveDesktop"
+-#define GAMELIB_CE_CONFIG "arcanum-desktop.cfg"
++// Flip: package/Arcanum.sh supplies these paths, including first import.
++#define GAMELIB_CE_SAVE_DIR "SaveCE"
++#define GAMELIB_CE_CONFIG "arcanum-ce.cfg"
+ 
+ #define DIFFICULTY_KEY "difficulty"
+ #define VIOLENCE_FILTER_KEY "violence filter"

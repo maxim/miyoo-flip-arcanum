@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/src/window.c b/first_party/tig/src/window.c
-index 7141266803519ac43b03688e6e7d2cd9f37d85f4..0fc6c8ec5b1bed792d610223f436bedc197c02b9 100755
+index 7141266803519ac43b03688e6e7d2cd9f37d85f4..0fc6c8ec5b1bed792d610223f436bedc197c02b9 100644
 --- a/first_party/tig/src/window.c
 +++ b/first_party/tig/src/window.c
 @@ -114,6 +114,19 @@ static TigRectListNode* tig_window_dirty_rects;

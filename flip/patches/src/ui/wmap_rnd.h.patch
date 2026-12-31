@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/wmap_rnd.h b/src/ui/wmap_rnd.h
-index f17a460ff78937fc12679bd810e7eca586f3dbdb..beadeb6bfb4f63d2ae6a8671d31408917f79c268 100755
+index f17a460ff78937fc12679bd810e7eca586f3dbdb..beadeb6bfb4f63d2ae6a8671d31408917f79c268 100644
 --- a/src/ui/wmap_rnd.h
 +++ b/src/ui/wmap_rnd.h
 @@ -15,6 +15,7 @@ void wmap_rnd_disable(void);

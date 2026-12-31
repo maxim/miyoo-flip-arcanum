@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-30
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/include/tig/movie.h b/first_party/tig/include/tig/movie.h
-index 8405294785fc6a9eb577430935ab158fd3db368e..70850eb357b76f13d882a86f5f11a7036fba11ed 100755
+index 8405294785fc6a9eb577430935ab158fd3db368e..70850eb357b76f13d882a86f5f11a7036fba11ed 100644
 --- a/first_party/tig/include/tig/movie.h
 +++ b/first_party/tig/include/tig/movie.h
 @@ -1,6 +1,8 @@

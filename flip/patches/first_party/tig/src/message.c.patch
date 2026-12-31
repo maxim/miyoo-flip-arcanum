@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/tig/src/message.c b/first_party/tig/src/message.c
-index 239177d5127f2e0f19edac310d9beaf5fcf48187..3c4fabb241f4bda1c463ae0aec73d6717350008e 100755
+index 239177d5127f2e0f19edac310d9beaf5fcf48187..3c4fabb241f4bda1c463ae0aec73d6717350008e 100644
 --- a/first_party/tig/src/message.c
 +++ b/first_party/tig/src/message.c
 @@ -45,6 +45,14 @@ static TigMessageListNode* tig_message_queue_head;

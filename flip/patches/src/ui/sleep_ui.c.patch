@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/sleep_ui.c b/src/ui/sleep_ui.c
-index 83116bc7ec1bbf09958cfdde7a1d6897c5268fed..b933e8dda7d342a3067d20ea905a0447bdbc6970 100755
+index 83116bc7ec1bbf09958cfdde7a1d6897c5268fed..b933e8dda7d342a3067d20ea905a0447bdbc6970 100644
 --- a/src/ui/sleep_ui.c
 +++ b/src/ui/sleep_ui.c
 @@ -746,3 +746,55 @@ void sleep_ui_notify_leader_sleeping(void)

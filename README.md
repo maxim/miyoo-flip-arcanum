@@ -2,7 +2,7 @@
 
 Play *Arcanum: Of Steamworks and Magick Obscura* on a Miyoo Flip, with its own buttons and sticks, and with large text. You bring your own copy of the game. This repo has my changes to the engine, and the scripts that put everything together for the card.
 
-The engine is [Arcanum CE Combat](https://github.com/zsogg/arcanum-ce.combat) by zsogg, made from [Arcanum Community Edition](https://github.com/alexbatalov/arcanum-ce) by Alexander Batalov. This is my personal project, not a part of either. If something breaks, please open an issue here and don't bother them with it.
+The engine is my [Arcanum CE: Community Fixes](https://github.com/maxim/arcanum-ce), based on [Arcanum Community Edition](https://github.com/alexbatalov/arcanum-ce) by Alexander Batalov and [Arcanum CE Combat](https://github.com/zsogg/arcanum-ce.combat) by zsogg. The Flip adds its controls, screens and shutdown saves on top. If something breaks on the handheld, please open an issue here.
 
 The story behind it is in my blog post, [Old cRPGs on a Cheap Plastic Handheld](https://max.engineer/miyoo-flip-crpgs).
 
@@ -34,7 +34,7 @@ The game's art and text in these pictures belong to their owners and aren't cove
 - The game saves by itself now and then. When you switch the Flip off normally, it also tries to save right where you are, even in a fight or a conversation. If it can't, you still have the last save.
 - There are five zoom steps, and a brighter picture in the dark.
 - Movies play smoothly and can be skipped.
-- There are fixes for the engine itself, which help on any computer. Mine are in `fixes`. Those in `borrowed` are adapted from other people's versions of the engine, or finish what theirs began. Each one says where it came from. For example, shops restock even if you visit often, and Black Root's mayor can recognize that the guards are dead even in a game you started before the fix.
+- [Fixes for any computer](https://github.com/maxim/arcanum-ce/tree/main/history) live in the desktop engine, with their credits. For example, shops restock even if you visit often, and Black Root's mayor can recognize that the guards are dead even in a game you started before the fix.
 
 It plays with these mods:
 
@@ -42,7 +42,7 @@ It plays with these mods:
 - [UAP hotfixes 1.2.1](https://github.com/Dergash/arcanum-uap-hotfixes) by Dergash, plus [his later fixes](https://github.com/Dergash/arcanum-uap-hotfixes/compare/1.2.1...aafea2dc) for Murgo's dialogue in Vooriden and missing sounds in Dernholm and Caladon.
 - Two of the mods that come with Arcanum CE Combat: *main-line-fixes*, which corrects a few lines of the main quest's conversations, and *simultaneous-turns*, where enemies move all at once.
 
-The main rule changes on top of the unofficial patch: Harm deals 30 damage at most, enemies move all at once, followers are smarter about healing and casting spells, and levels go up to 100. The section on settings says how to change that.
+The main rule changes on top of the unofficial patch: Harm's initial damage roll tops out at 30, enemies move all at once, followers are smarter about healing and casting spells, and levels go up to 100. The section on settings says how to change that.
 
 ## What you need
 
@@ -63,7 +63,7 @@ git clone https://github.com/maxim/miyoo-flip-arcanum
 cd miyoo-flip-arcanum
 ```
 
-Build the engine. The first time takes about 5 minutes:
+Build the engine. The first time takes about 5 minutes. If you built the old Combat-based version here, move its generated `engine/` directory outside this checkout first. Keep any edits you made there. This is on your computer, **not** the card:
 
 ```sh
 ./build
@@ -158,14 +158,13 @@ On your computer, `docker image ls arcanum-flip-build` shows what to delete with
 
 | | |
 |---|---|
-| `fixes` | Fixes for the engine that any player can use, one patch each |
-| `borrowed` | Adaptations and follow-ups, with sources |
+| `upstream.env` | The tested revision of the desktop engine, including all portable fixes |
 | `flip` | Everything for the Flip: buttons, large text, saving |
 | `prepare` | Downloads the engine and puts all of that on it, in `engine` |
 | `build`, `Dockerfile` | Compile it for the Flip, in `out` |
 | `package`, `kit` | Put it together with your game, in `card` |
 
-Want only the fixes, for another device or your own version? `./prepare fixes` leaves out everything for the Flip. [AGENTS.md](AGENTS.md) has more on that, and on changing things. It's written for AI agents, but it's just as good for people.
+Want only the fixes, for another device or your own version? `./prepare fixes` gets the pinned [desktop engine](https://github.com/maxim/arcanum-ce) without the handheld patches. Don't apply the old `fixes` and `borrowed` series again. [AGENTS.md](AGENTS.md) has more on that, and on changing things. It's written for AI agents, but it's just as good for people.
 
 ## License
 

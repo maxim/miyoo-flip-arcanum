@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-25
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/townmap.h b/src/game/townmap.h
-index da3cfd99486bd262e5fe8b102cb137efc65d6afc..e860b9af5131c434b723bf166527ce1a10d5578f 100755
+index da3cfd99486bd262e5fe8b102cb137efc65d6afc..e860b9af5131c434b723bf166527ce1a10d5578f 100644
 --- a/src/game/townmap.h
 +++ b/src/game/townmap.h
 @@ -38,4 +38,9 @@ bool townmap_set_known(int map, bool known);

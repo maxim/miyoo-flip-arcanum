@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-30
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/gamelib.c b/src/game/gamelib.c
-index 17b6d8fb691e4c935fda6e168c3d8267ed01d97d..d043b087c2ddacc23a29bf2d074cb846d4c65001 100644
+index 624710cde39b7239901a609c8beb3318093f9ca5..c028af5e557a8eeb18e8052ebf2f3baec634346d 100644
 --- a/src/game/gamelib.c
 +++ b/src/game/gamelib.c
 @@ -2,6 +2,7 @@
@@ -14,7 +14,7 @@ index 17b6d8fb691e4c935fda6e168c3d8267ed01d97d..d043b087c2ddacc23a29bf2d074cb846
  #include "game/ai.h"
  #include "game/anim.h"
  #include "game/anim_private.h"
-@@ -355,6 +356,7 @@ bool gamelib_init(GameInitInfo* init_info)
+@@ -340,6 +341,7 @@ bool gamelib_init(GameInitInfo* init_info)
      settings_load(&settings);
  
      settings_register(&settings, DIFFICULTY_KEY, "1", difficulty_changed);
@@ -22,7 +22,7 @@ index 17b6d8fb691e4c935fda6e168c3d8267ed01d97d..d043b087c2ddacc23a29bf2d074cb846
      difficulty_changed();
  
      // Before any module that attaches a change callback, and after
-@@ -1057,7 +1059,9 @@ bool gamelib_draw(void)
+@@ -989,7 +991,9 @@ bool gamelib_draw(void)
          return false;
      }
  
@@ -32,7 +32,7 @@ index 17b6d8fb691e4c935fda6e168c3d8267ed01d97d..d043b087c2ddacc23a29bf2d074cb846
          return false;
      }
  
-@@ -1098,6 +1102,7 @@ bool gamelib_draw(void)
+@@ -1030,6 +1034,7 @@ bool gamelib_draw(void)
      }
  
      in_draw = false;
@@ -40,7 +40,7 @@ index 17b6d8fb691e4c935fda6e168c3d8267ed01d97d..d043b087c2ddacc23a29bf2d074cb846
  
      return ret;
  }
-@@ -1306,6 +1311,7 @@ bool gamelib_save(const char* name, const char* description)
+@@ -1238,6 +1243,7 @@ bool gamelib_save(const char* name, const char* description)
  
      duration = tig_timer_elapsed(start_time);
      tig_debug_printf("gamelib_save(): Save Complete.  Total time: %d ms.\n", duration);
@@ -48,7 +48,7 @@ index 17b6d8fb691e4c935fda6e168c3d8267ed01d97d..d043b087c2ddacc23a29bf2d074cb846
  
      return true;
  }
-@@ -1456,6 +1462,7 @@ bool gamelib_load(const char* name)
+@@ -1388,6 +1394,7 @@ bool gamelib_load(const char* name)
  
      duration = tig_timer_elapsed(start_time);
      tig_debug_printf("gamelib_load: Load Complete.  Total time: %d ms.\n", duration);
@@ -56,7 +56,7 @@ index 17b6d8fb691e4c935fda6e168c3d8267ed01d97d..d043b087c2ddacc23a29bf2d074cb846
  
      return true;
  }
-@@ -2063,8 +2070,10 @@ void gamelib_draw_game(GameDrawInfo* draw_info)
+@@ -1995,8 +2002,10 @@ void gamelib_draw_game(GameDrawInfo* draw_info)
          light_draw(draw_info);
          tile_draw(draw_info);
          object_hover_overlay_draw(draw_info);

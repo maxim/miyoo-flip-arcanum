@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-25
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/timeevent.c b/src/game/timeevent.c
-index eeae74560ae757a70f6aa56136e30b35025c8bca..2ac0ea8417e7e1f05b77dc94695606e7f415e664 100755
+index eeae74560ae757a70f6aa56136e30b35025c8bca..2ac0ea8417e7e1f05b77dc94695606e7f415e664 100644
 --- a/src/game/timeevent.c
 +++ b/src/game/timeevent.c
 @@ -2,6 +2,7 @@

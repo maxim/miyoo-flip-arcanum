@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/area.c b/src/game/area.c
-index 1667b513787e7faebb5250a6e914fb80f9bd71d2..a6a32b3608cc539d65dbcdc7f5e8ab363d3dcc12 100755
+index 1667b513787e7faebb5250a6e914fb80f9bd71d2..a6a32b3608cc539d65dbcdc7f5e8ab363d3dcc12 100644
 --- a/src/game/area.c
 +++ b/src/game/area.c
 @@ -2,6 +2,7 @@

@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-30
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/first_party/mss_compat/include/mss_compat.h b/first_party/mss_compat/include/mss_compat.h
-index 7e448843504956b314b94315322c8f5b14e098d8..ff41b8b740211459b2e9e9d40b901ada7a73f707 100755
+index 7e448843504956b314b94315322c8f5b14e098d8..ff41b8b740211459b2e9e9d40b901ada7a73f707 100644
 --- a/first_party/mss_compat/include/mss_compat.h
 +++ b/first_party/mss_compat/include/mss_compat.h
 @@ -40,6 +40,7 @@ void AILCALL AIL_set_stream_loop_count(HSTREAM stream, int count);

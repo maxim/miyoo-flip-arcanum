@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/item.h b/src/game/item.h
-index ed425d18d8113d4430783f97705b4f751cd5cee6..cae40a0b3ca8f93af9845da8827e64ae8a190f24 100755
+index ed425d18d8113d4430783f97705b4f751cd5cee6..cae40a0b3ca8f93af9845da8827e64ae8a190f24 100644
 --- a/src/game/item.h
 +++ b/src/game/item.h
 @@ -61,6 +61,7 @@ int item_aptitude_crit_failure_chance(int64_t item_obj, int64_t owner_obj);

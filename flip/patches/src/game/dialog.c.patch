@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-28
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/dialog.c b/src/game/dialog.c
-index 97321c38c36da26832fa43ac6640d42dd8153091..73ef7824bcd696aa4c38f4f00553f9f58920a813 100755
+index 97321c38c36da26832fa43ac6640d42dd8153091..73ef7824bcd696aa4c38f4f00553f9f58920a813 100644
 --- a/src/game/dialog.c
 +++ b/src/game/dialog.c
 @@ -5,6 +5,7 @@

@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/scroll.c b/src/game/scroll.c
-index 920f31228dfa2b7e95d08b034617e09b48d9114a..d5afda3fbfc5457d1c56f9519e5b30994a62ccfc 100755
+index 920f31228dfa2b7e95d08b034617e09b48d9114a..d5afda3fbfc5457d1c56f9519e5b30994a62ccfc 100644
 --- a/src/game/scroll.c
 +++ b/src/game/scroll.c
 @@ -13,7 +13,6 @@

@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-30
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/gmovie.c b/src/game/gmovie.c
-index ca63987ceef0cb60c06e0a4c1aede4eebd25bbd3..d897532a62b1fa59a25fcfaedb02d85f26f12ad7 100755
+index ca63987ceef0cb60c06e0a4c1aede4eebd25bbd3..d897532a62b1fa59a25fcfaedb02d85f26f12ad7 100644
 --- a/src/game/gmovie.c
 +++ b/src/game/gmovie.c
 @@ -2,6 +2,7 @@

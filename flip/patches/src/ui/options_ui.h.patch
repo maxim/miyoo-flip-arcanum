@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/options_ui.h b/src/ui/options_ui.h
-index 44491a47c4cd46a984b37b0dc318cb47266be154..eff3e22d90021e755d67d96190f523e9376cd37e 100755
+index 44491a47c4cd46a984b37b0dc318cb47266be154..eff3e22d90021e755d67d96190f523e9376cd37e 100644
 --- a/src/ui/options_ui.h
 +++ b/src/ui/options_ui.h
 @@ -15,4 +15,8 @@ bool options_ui_load_module(void);

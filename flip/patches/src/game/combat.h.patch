@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/combat.h b/src/game/combat.h
-index db03d25c1f2791182e5d6c4237b24b4171b415f7..cd7ba94f47cdbb5b11070fcf2cb084a769c6a97c 100755
+index db03d25c1f2791182e5d6c4237b24b4171b415f7..cd7ba94f47cdbb5b11070fcf2cb084a769c6a97c 100644
 --- a/src/game/combat.h
 +++ b/src/game/combat.h
 @@ -215,6 +215,7 @@ int combat_armor_expected_permille(int64_t weapon_obj, int64_t target_obj);

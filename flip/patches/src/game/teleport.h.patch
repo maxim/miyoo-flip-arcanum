@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-24
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/teleport.h b/src/game/teleport.h
-index d4ead97e6619e1a5ee231565199df6591a6c3e2e..4e31224ea188da8f714661f43cb2551bb7f69f07 100755
+index d4ead97e6619e1a5ee231565199df6591a6c3e2e..4e31224ea188da8f714661f43cb2551bb7f69f07 100644
 --- a/src/game/teleport.h
 +++ b/src/game/teleport.h
 @@ -36,6 +36,7 @@ void teleport_exit(void);
