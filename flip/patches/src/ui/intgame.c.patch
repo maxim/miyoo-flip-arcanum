@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/intgame.c b/src/ui/intgame.c
-index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca96806c9fa4de 100644
+index 4a919377452bca742830ef11041785bae3d2cdc8..2feef029c991661d45d1d11b34f06957a3bfeb6c 100644
 --- a/src/ui/intgame.c
 +++ b/src/ui/intgame.c
 @@ -3,6 +3,7 @@
@@ -38,7 +38,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
  
      for (btn = 0; btn < UI_PRIMARY_BUTTON_COUNT; btn++) {
          intgame_refresh_primary_button(btn);
-@@ -4810,6 +4814,7 @@ void intgame_message_window_clear(void)
+@@ -4814,6 +4818,7 @@ void intgame_message_window_clear(void)
  // 0x550750
  void intgame_message_window_display_msg(UiMessage* ui_message)
  {
@@ -46,7 +46,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
      intgame_message_history_add(ui_message);
      if (intgame_message_window_display_func != NULL) {
          intgame_message_window_display_func(ui_message);
-@@ -4823,6 +4828,8 @@ void intgame_message_window_display_str(int a1, char* str)
+@@ -4827,6 +4832,8 @@ void intgame_message_window_display_str(int a1, char* str)
  
      (void)a1;
  
@@ -55,7 +55,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
      if (intgame_message_window_display_func != NULL) {
          ui_message.type = UI_MSG_TYPE_FEEDBACK;
          ui_message.str = str;
-@@ -5243,6 +5250,12 @@ void intgame_pc_lens_redraw(void)
+@@ -5247,6 +5254,12 @@ void intgame_pc_lens_redraw(void)
      TigRect src_rect;
      TigRect dst_rect;
  
@@ -68,7 +68,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
      if (intgame_pc_lens_video_buffer != NULL) {
          tig_window_copy(intgame_pc_lens.window_handle,
              intgame_pc_lens.rect,
-@@ -5804,6 +5817,7 @@ bool intgame_mode_set(IntgameMode mode)
+@@ -5808,6 +5821,7 @@ bool intgame_mode_set(IntgameMode mode)
              obj = inven_ui_pending_item_obj_get();
              item_flags_set(obj, OIF_NO_DISPLAY);
              inven_ui_update(OBJ_HANDLE_NULL);
@@ -76,7 +76,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
              break;
          default:
              break;
-@@ -6679,6 +6693,13 @@ bool intgame_dialog_begin(bool (*func)(TigMessage* msg))
+@@ -6683,6 +6697,13 @@ bool intgame_dialog_begin(bool (*func)(TigMessage* msg))
  {
      intgame_dialog_process_event_func = func;
      tc_show();
@@ -90,7 +90,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
      intgame_mode_set(INTGAME_MODE_MAIN);
      intgame_mode_set(INTGAME_MODE_DIALOG);
  
-@@ -7053,6 +7074,7 @@ void intgame_examine_object(int64_t pc_obj, int64_t target_obj, char* str)
+@@ -7057,6 +7078,7 @@ void intgame_examine_object(int64_t pc_obj, int64_t target_obj, char* str)
  
      if (intgame_iso_window_type != ROTWIN_TYPE_CHAT) {
          if (intgame_iso_window_type != ROTWIN_TYPE_MSG) {
@@ -98,7 +98,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
              intgame_message_window_display_str(-1, str);
          } else {
              type = obj_field_int32_get(target_obj, OBJ_F_TYPE);
-@@ -7087,6 +7109,7 @@ void intgame_examine_object(int64_t pc_obj, int64_t target_obj, char* str)
+@@ -7091,6 +7113,7 @@ void intgame_examine_object(int64_t pc_obj, int64_t target_obj, char* str)
                  intgame_examine_critter(pc_obj, target_obj, str);
                  break;
              default:
@@ -106,7 +106,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
                  intgame_message_window_display_str(-1, str);
                  break;
              }
-@@ -8795,6 +8818,12 @@ void intgame_toggle_primary_button(UiPrimaryButton btn, bool on)
+@@ -8827,6 +8850,12 @@ void intgame_toggle_primary_button(UiPrimaryButton btn, bool on)
      }
  }
  
@@ -119,7 +119,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
  // 0x556B70
  void intgame_set_map_button(UiPrimaryButton btn)
  {
-@@ -9019,6 +9048,7 @@ void intgame_notify_item_inserted_or_removed(int64_t item_obj, bool removed, int
+@@ -9051,6 +9080,7 @@ void intgame_notify_item_inserted_or_removed(int64_t item_obj, bool removed, int
      int index;
      Hotkey* hotkey;
  
@@ -127,7 +127,7 @@ index 232834959676ace406fa1fb1a2c102d707fcc3c2..ae9fd2d4994dadba7215659602ca9680
      for (index = 0; index < 10; index++) {
          hotkey = hotkey_ui_slot_get(index);
          if (removed && hotkey->item_obj.obj == item_obj) {
-@@ -9722,3 +9752,18 @@ void intgame_show(void)
+@@ -9754,3 +9784,18 @@ void intgame_show(void)
  
      follower_ui_show();
  }

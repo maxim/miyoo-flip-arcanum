@@ -347,8 +347,17 @@ int flip_fight_chance(int64_t obj, int aimed_at, const char** trouble)
     int chance;
 
     skill_invocation_init(&invocation);
+    if (combat_preview_wielded_throw(weapon)) {
+        // The attack uses a matching spare before the equipped dagger.
+        int64_t spare = item_find_first_matching_prototype(flip_hero(), weapon);
+        if (spare != OBJ_HANDLE_NULL) {
+            weapon = spare;
+        }
+        invocation.skill = BASIC_SKILL_THROWING;
+    } else {
+        invocation.skill = item_weapon_skill(weapon);
+    }
     object_ref_init(weapon, &(invocation.item));
-    invocation.skill = item_weapon_skill(weapon);
     if (aimed_at != HIT_LOC_TORSO) {
         invocation.flags |= SKILL_INVOCATION_AIM;
         invocation.hit_loc = aimed_at;

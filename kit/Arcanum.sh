@@ -82,7 +82,10 @@ ln -s "$saves" modules/Arcanum/
 
 # Options persist, but the build's switches (including SaveCE) always win.
 options="$saves/options.cfg"
-[ ! -f "$options" ] || cp "$options" arcanum-ce.cfg
+if [ -f "$options" ]; then
+    cp "$options" arcanum-ce.cfg
+    printf '\n' >> arcanum-ce.cfg
+fi
 cat "$ce/defaults.cfg" >> arcanum-ce.cfg
 cp arcanum-ce.cfg start.cfg
 
@@ -97,7 +100,9 @@ unset SDL_GAMECONTROLLERCONFIG_FILE
 export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig" SDL_JOYSTICK_HIDAPI=0
 export ARC_FLIP_PAD=1
 # It writes them here itself, because usually the Flip is just switched off.
-export ARC_FLIP_OPTIONS="$options"
+# The full selection name can push options.cfg.tmp past the engine's
+# path limit. The short link above reaches the same card directory.
+export ARC_FLIP_OPTIONS="$scratch/modules/Arcanum/SaveCE/options.cfg"
 ulimit -c 0
 
 # Drain even a noisy crash. Keep only the final 64 KiB, written once on exit.

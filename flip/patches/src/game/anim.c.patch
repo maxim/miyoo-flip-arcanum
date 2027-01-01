@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-30
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/anim.c b/src/game/anim.c
-index d062f712573cbcebdca7272d8c8605fdd7fd9927..ea560add8fa2f1cdbe2d896a1547206f9a5d57ea 100644
+index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b5011d18d79 100644
 --- a/src/game/anim.c
 +++ b/src/game/anim.c
 @@ -3,6 +3,8 @@
@@ -117,7 +117,7 @@ index d062f712573cbcebdca7272d8c8605fdd7fd9927..ea560add8fa2f1cdbe2d896a1547206f
      }
  
      return true;
-@@ -11146,6 +11186,7 @@ bool AGbeginAnimMove(AnimRunInfo* run_info)
+@@ -11155,6 +11195,7 @@ bool AGbeginAnimMove(AnimRunInfo* run_info)
          return false;
      }
  
@@ -125,7 +125,7 @@ index d062f712573cbcebdca7272d8c8605fdd7fd9927..ea560add8fa2f1cdbe2d896a1547206f
      if ((run_info->flags & 0x20) != 0) {
          run_info->flags |= 0x10;
          return true;
-@@ -12136,6 +12177,8 @@ bool get_always_run(int64_t obj)
+@@ -12145,6 +12186,8 @@ bool get_always_run(int64_t obj)
      int client_id;
      bool always_run;
  
@@ -134,7 +134,7 @@ index d062f712573cbcebdca7272d8c8605fdd7fd9927..ea560add8fa2f1cdbe2d896a1547206f
      if (tig_net_is_active()) {
          client_id = multiplayer_find_slot_from_obj(obj);
          if (client_id != -1) {
-@@ -12292,7 +12335,8 @@ bool AGupdateAnimMove(AnimRunInfo* run_info)
+@@ -12301,7 +12344,8 @@ bool AGupdateAnimMove(AnimRunInfo* run_info)
          if (anim == TIG_ART_ANIM_WALK || anim == TIG_ART_ANIM_RUN) {
              if (tig_art_anim_data(art_id, &art_anim_data) == TIG_OK) {
                  frame = tig_art_id_frame_get(art_id);
@@ -144,7 +144,7 @@ index d062f712573cbcebdca7272d8c8605fdd7fd9927..ea560add8fa2f1cdbe2d896a1547206f
                      sound_id = sfx_critter_sound(obj, CRITTER_SOUND_FOOTSTEPS);
                      gsound_play_sfx_on_obj(sound_id, 1, obj);
                  }
-@@ -12431,7 +12475,8 @@ bool AGupdateAnimMove(AnimRunInfo* run_info)
+@@ -12440,7 +12484,8 @@ bool AGupdateAnimMove(AnimRunInfo* run_info)
                  }
              }
  

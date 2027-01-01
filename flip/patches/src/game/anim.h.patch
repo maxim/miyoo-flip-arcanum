@@ -3,7 +3,7 @@ Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/anim.h b/src/game/anim.h
-index 6553b2c25e6640950d6edbb1f9ce6c66de8cbc1c..156d1d92094e421f800863863058f76089cec197 100644
+index db60cee653d5dbfb7391870d5dcbf1d2eddf48d4..499f20165d6cf7110034c23d64ff0b0df96c8532 100644
 --- a/src/game/anim.h
 +++ b/src/game/anim.h
 @@ -88,6 +88,9 @@ bool anim_eye_candy_interrupt(int64_t obj, tig_art_id_t eye_candy_id, int mt_id)

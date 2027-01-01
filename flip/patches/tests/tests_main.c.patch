@@ -3,7 +3,7 @@ Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/tests_main.c b/tests/tests_main.c
-index ae9ec8d8bc9eee4787b19c0595a7f83f49727a96..30b5105c506f835378fefd3e9300e1b9cc59f88b 100644
+index 209c6326bb04a4a7cc5aedbb92c2d9df12af1799..fb7cd41f7eda240e8e8ce61ea5768451bee16f8c 100644
 --- a/tests/tests_main.c
 +++ b/tests/tests_main.c
 @@ -85,7 +85,9 @@ void test_debug_suite(void);
@@ -16,7 +16,7 @@ index ae9ec8d8bc9eee4787b19c0595a7f83f49727a96..30b5105c506f835378fefd3e9300e1b9
  void test_video_suite(void);
  void test_quantity_prompt_suite(void);
  void test_item_ui_suite(void);
-@@ -226,7 +228,9 @@ int main(void)
+@@ -228,7 +230,9 @@ int main(void)
      test_draw_suite();
      test_kb_suite();
      test_window_suite();

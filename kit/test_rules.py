@@ -49,6 +49,8 @@ class Rules(unittest.TestCase):
 set -e
 saves=modules/Arcanum/SaveCE
 [ "$saves" -ef "${ARC_FLIP_OPTIONS%/*}" ]
+# settings_save needs room for .tmp and the terminating NUL.
+(( ${#ARC_FLIP_OPTIONS} + 4 < 260 ))
 if ! grep -q '^# rules: ' arcanum-ce.cfg || grep -qx 'uap race mod=1' arcanum-ce.cfg; then
     [ -f ArcanumXRaces.dat ]
 else
@@ -80,8 +82,19 @@ printf x >> "$saves/played"
         self.assertEqual((self.module / 'SaveCE/Slot0000.gsi').read_text(), 'old')
         self.select('--preset', 'original')
         self.play()
-        self.select('--preset', 'restored')
+        # The original Restored package used just grenade caution. Updating
+        # the engine must not expand that campaign or move its checkpoint.
+        self.select('--preset', 'custom', '--enable', 'grenade-caution')
         self.play()
+        restored = self.select('--preset', 'restored')
+        names = 'grenade-caution+single-turn-start+spell-effects+thorvald-spectacles+throwing-daggers'
+        self.assertEqual(restored[0], '# rules: ' + names)
+        for key in ('grenade caution', 'single turn start', 'spell effect owner',
+                    'thorvald spectacles', 'thrown weapon target'):
+            self.assertIn(f'{key}=1', restored)
+            self.assertNotIn(f'{key}=1', legacy.splitlines())
+        self.play()
+        self.assertEqual((self.module / 'Rules' / names / 'SaveCE/played').read_text(), 'x')
         self.select('--preset', 'custom', '--enable', 'grenade-caution')
         self.play()
         self.assertEqual((self.module / 'Rules/grenade-caution/SaveCE/played').read_text(), 'xx')
@@ -91,12 +104,18 @@ printf x >> "$saves/played"
         self.assertIn('uap level cap 100=1', changes)
         self.assertIn('simultaneous npc turns=1', changes)
         self.assertNotIn('grenade caution=1', changes)
+        self.assertIn('thrown weapon target=1', changes)
         self.play()
         self.defaults.write_text(legacy)
         self.play(ok=False)  # Incomplete downgrade: preset bundle with old settings.
         self.bundle()
         self.play()
         self.assertEqual((self.module / 'SaveCE/played').read_text(), 'xx')
+
+    def test_shutdown_path_fits_even_with_all_choices(self):
+        self.select('--preset', 'enhanced', '--enable', 'music-shuffle',
+                    '--enable', 'extra-races', '--enable', 'main-line-fixes')
+        self.play()
 
     def test_legacy_race_archive_is_always_available(self):
         for setting in ('uap race mod = 1', 'uap race mod=0'):

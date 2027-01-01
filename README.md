@@ -71,14 +71,16 @@ Build the engine. The first time takes about 5 minutes. If you built the old Com
 
 ### Choose the rules
 
-**Continuing an earlier game?** Use the same selections you used before. If you previously ran `./package` without rule options, keep doing that. It uses `kit/settings.cfg` and the old `SaveCE`, with grenade caution off by default. The earlier combination includes extra races, quest fixes, shuffled music, a weaker Harm, follower changes, simultaneous turns and level 100.
+**Continuing an earlier game?** Use the same selections you used before. If you previously ran `./package` without rule options, keep doing that. It uses `kit/settings.cfg` and the old `SaveCE`, with the optional restorations off by default. The earlier combination includes extra races, quest fixes, shuffled music, a weaker Harm, follower changes, simultaneous turns and level 100.
+
+If you used an earlier preset, check the `# rules:` line in `ce/defaults.cfg` first. For `# rules: original`, use `--preset original`. Otherwise use `--preset custom` with `--enable NAME` for each name in the `+`-separated list. For example, the first Restored preset was `--preset custom --enable grenade-caution`. Choosing today's expanded Restored or Enhanced instead opens different saves.
 
 **New campaign:** pick a starting point. These are the desktop engine's [public presets](https://github.com/maxim/arcanum-ce#optional-rules) on top of UAP, which changes some rules of its own.
 
 | `--preset` | What it adds to UAP |
 |---|---|
 | `original` | Engine fixes only. |
-| `restored` | Original plus inferred fixes. So far, NPCs check the actual blast radius before throwing a grenade. They can also pass up a harmless throw near another follower. Damage and friendly fire don't change. |
+| `restored` | Original plus grenade caution, wielded dagger targeting, spell effects on the right character, a single turn start after skipped turns and Thorvald's missing handover. |
 | `enhanced` | Restored plus Harm's initial roll capped at 30, more selective follower healing and casting, simultaneous NPC turns and level 100. |
 | `custom` | Start with Original and add individual choices. |
 
@@ -86,7 +88,17 @@ Build the engine. The first time takes about 5 minutes. If you built the old Com
 ./package ~/Downloads/setup_arcanum_*.exe ~/Downloads/UAP2.0.2.exe --preset original
 ```
 
-To adjust a preset, add `--enable NAME` or `--disable NAME` for each change. For example, `--preset enhanced --disable grenade-caution` keeps the original grenade decisions. `--preset custom --enable grenade-caution --enable main-line-fixes` adds the grenade check and quest dialogue fixes without a rebalance. You can use `grenade-caution`, `harm-limit`, `follower-healing`, `follower-casting`, `simultaneous-turns`, `level-cap-100`, `extra-races`, `music-shuffle` and `main-line-fixes`.
+To adjust a preset, add `--enable NAME` or `--disable NAME` for each change. For example, `--preset enhanced --disable grenade-caution` keeps the original grenade decisions. `--preset custom --enable grenade-caution --enable main-line-fixes` adds the grenade check and quest dialogue fixes without a rebalance.
+
+| Restored option | What changes |
+|---|---|
+| `grenade-caution` | NPCs check the blast radius. A follower may pass up a harmless throw near another follower. Damage and friendly fire don't change. |
+| `throwing-daggers` | Wielded daggers keep their target instead of landing harmlessly on a tile. Enemies benefit too. |
+| `spell-effects` | Check whose effect is being shown or removed, even when two people have the same spell on them. |
+| `single-turn-start` | When everyone left in the round skips, don't start the next actor twice. This can otherwise repeat decisions, not grant a second playable turn. |
+| `thorvald-spectacles` | When Thorvald surrenders to a strong character of low Intelligence, he gives up the spectacles as promised. |
+
+Other choices: `harm-limit`, `follower-healing`, `follower-casting`, `simultaneous-turns`, `level-cap-100`, `extra-races`, `music-shuffle` and `main-line-fixes`.
 
 If the game is already installed, give its folder instead of the installer.
 

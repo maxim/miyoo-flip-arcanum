@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/combat.c b/src/game/combat.c
-index f2deb9cf52a67c6fbef543680470b720f91e64d8..d0d7ae6b1eee207de1662966406e43bd3192036e 100644
+index 52e42cd31eff05f8b6676b09e36c79984e4d9e8a..427ba48d07938a65339a5998bc41659786a4019f 100644
 --- a/src/game/combat.c
 +++ b/src/game/combat.c
 @@ -1,4 +1,5 @@
@@ -71,7 +71,7 @@ index f2deb9cf52a67c6fbef543680470b720f91e64d8..d0d7ae6b1eee207de1662966406e43bd
      return combat_turn_based_begin_turn();
  }
  
-@@ -5797,6 +5806,15 @@ bool combat_check_weapon_swap(int64_t obj, int64_t weapon_obj)
+@@ -5816,6 +5825,15 @@ bool combat_check_weapon_swap(int64_t obj, int64_t weapon_obj)
      return false;
  }
  
