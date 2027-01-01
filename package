@@ -1,20 +1,29 @@
 #!/bin/bash
 # Put your own Arcanum and the engine from ./build together, in card/, ready to
 # copy onto the card of a Miyoo Flip with spruceOS.
-#   ./package GAME UAP [FOLDER]
+#   ./package GAME UAP [FOLDER] [--preset NAME] [--enable RULE] [--disable RULE]
 #
 #   GAME    GOG's offline installer, setup_arcanum_*.exe, or the folder where
 #           Arcanum from GOG or Steam is installed
 #   UAP     the Unofficial Arcanum Patch, UAP2.0.2.exe
 #   FOLDER  a new folder to use instead of card/
+#   NAME    original, restored, enhanced or custom (separate saves per selection)
+#   RULE    repeat --enable or --disable to adjust the selection (see README)
+#   Without rule arguments, keep the earlier kit/settings.cfg and saves.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 
 fail() { echo "$*" >&2; exit 1; }
 absolute() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
 
-[ $# = 2 ] || [ $# = 3 ] || { sed -n '2,/^set/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 1; }
-game=$1 uap=$2 card=${3:-$here/card}
+usage() { sed -n '2,/^set/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
+for arg in "$@"; do
+  case $arg in -h|--help) usage; exit 0 ;; esac
+done
+[ $# -ge 2 ] || { usage; exit 1; }
+game=$1 uap=$2 card=$here/card
+shift 2
+if [ $# -gt 0 ] && [[ $1 != --* ]]; then card=$1; shift; fi
 
 [ -e "$game" ] || fail "There's no $game"
 [ -f "$uap" ] || fail "There's no $uap. Get UAP2.0.2.exe from https://terra-arcanum.com/drog/uap.html"
@@ -80,7 +89,7 @@ trap 'rm -rf "$making"' EXIT
 docker run --rm --init --platform linux/arm64 --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$game_folder:/game:ro" -v "$uap:/uap.exe:ro" -v "$downloads:/downloads:ro" \
   -v "$here:/repo:ro" -v "$making:/card" \
-  "$image" bash /repo/kit/assemble "$installer" "/downloads/uap-$revision"
+  "$image" bash /repo/kit/assemble "$installer" "/downloads/uap-$revision" "$@"
 
 chmod 755 "$making"
 mv "$making" "$card"

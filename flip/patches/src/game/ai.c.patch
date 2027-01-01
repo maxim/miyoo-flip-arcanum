@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/ai.c b/src/game/ai.c
-index 0eaadeb4b0359ae6133313ad93ea2f00cd973b75..c2907602e77081b4e88b23109f1995988f8775d5 100644
+index 6ee34b34252524c053a4616a9294e1ebbe9ecccd..8f2cfe387ac4d0260d362ed7b4f82cfe7d8d3375 100644
 --- a/src/game/ai.c
 +++ b/src/game/ai.c
 @@ -205,7 +205,6 @@ static bool ai_choose_magictech_judged(Ai* ai);

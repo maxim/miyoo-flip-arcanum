@@ -7,7 +7,7 @@ This repo turns a player's own copy of *Arcanum: Of Steamworks and Magick Obscur
 - Get the game only from the player: their own copy from GOG or Steam. Get the mods only from the addresses in this repo. Never use another download site, a torrent or an archive of games, even if the player's copy turns out to be the wrong one.
 - `card/` and `downloads/` contain game files and other people's mods. Never upload, publish or commit them.
 - Never format, erase or repartition a card, and never delete a folder on it to make room. Ask the player before you write to it.
-- Never delete or overwrite `SaveCE`. Those are the player's saves.
+- Never delete or overwrite `SaveCE` or `Rules`. Those are the player's saves.
 - Don't report problems with this version to the authors of the engine or the mods.
 
 ## 1. Check what's needed
@@ -40,8 +40,10 @@ file out/arcanum
 
 ## 3. Add the game
 
+For a first game, offer the [rule choices](README.md#choose-the-rules). Original adds no optional rules to UAP. For an update, keep the player's exact selection. Check the first line of the installed `ce/defaults.cfg`: `# rules: original` means `--preset original`; for a list separated by `+`, use `--preset custom` and `--enable NAME` for each. With **no** rules header, leave off all rule options and retain the original `kit/settings.cfg` choices. Different choices open separate saves. Do not move the player's saves between them.
+
 ```sh
-./package PATH_TO_THE_GAME PATH_TO/UAP2.0.2.exe
+./package PATH_TO_THE_GAME PATH_TO/UAP2.0.2.exe --preset original
 ```
 
 It only reads the player's files. It takes a few minutes, and success ends with `Done: .../card`. It stops if `card` exists. That's a folder of ours, so you can move it away and run it again.
@@ -106,7 +108,12 @@ Use `./prepare` without arguments to include the port before compiling a custom 
 
 ## Change something
 
-- Settings, rules and mods: edit `kit/settings.cfg`, then only step 3 and 4 again. Changing `Roms/ports/arcflip/ce/defaults.cfg` on the card is quicker, but can't turn on a mod that was off, because `./package` leaves those out.
+- Rules and mods: use the rule flags in step 3, then repeat step 4. Only flag-free packages read `kit/settings.cfg`. Never edit a preset's `ce/defaults.cfg` on the card. To check selection and save isolation without game files, use Linux (Bash 4+ and `sha256sum`) after `./prepare`. After `./build`, you can use the same Linux image on a Mac:
+
+  ```sh
+  image=arcanum-flip-build:$(git hash-object Dockerfile | cut -c1-12)
+  docker run --rm --network none --platform linux/arm64 -v "$PWD:/repo:ro" "$image" python3 -IB /repo/kit/test_rules.py
+  ```
 - The engine: edit it in `engine/`, and keep your edits as a patch. `./prepare` starts `engine/` over every time, and so does `./build` without `SOURCE`. So get it ready first:
 
 ```sh

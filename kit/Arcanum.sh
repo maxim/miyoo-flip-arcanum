@@ -17,7 +17,7 @@ cd "$scratch"
 # No symlinks on FAT. Build the search path on tmpfs instead, so even
 # the old game's generated objects, map caches and settings stay separate.
 mkdir -p data modules/Arcanum
-ln -s "$game"/*.dat "$ce/ArcanumXRaces.dat" "$game/HighRes" .
+ln -s "$game"/*.dat "$game/HighRes" .
 # Thousands of short reads, all from the same 1.5 MB.
 cp "$ce/ArcanumZFlip.dat" .
 ln -s "$game/data/sound" data/
@@ -26,9 +26,35 @@ ln -s "$module/movies" modules/Arcanum/
 set -o pipefail
 gzip -dc "$ce/mods.tar.gz" | tar -xf -
 
-# Do CE's one-time import here. Verify every copy before publishing the
-# folder, and never give the new game a path to the original saves.
-if [ ! -d "$module/SaveCE" ]; then
+# Explicit presets start fresh. The package names the exact selection, not
+# the preset: a later version can never apply new rules to these saves.
+# The original packages have no such header and keep their one-time import.
+saves="$module/SaveCE"
+IFS= read -r first < "$ce/defaults.cfg"
+if [[ -d arcanum-ce.cfg || $first = '# rules: '* ]]; then
+    # An old launcher cannot append settings to this directory. Move it
+    # aside only after verifying the preset, before touching any saves.
+    if ! cmp -s arcanum-ce.cfg/rules.cfg "$ce/defaults.cfg" ||
+        ! (cd "$ce" && sha256sum -c "$scratch/arcanum-ce.cfg/engine.sha256" >/dev/null) ||
+        [[ ! $first =~ ^#\ rules:\ ([a-z0-9+-]+)$ ]]; then
+        echo 'Rule files differ. Copy the complete package again.' > "$ce/log.txt"
+        exit 1
+    fi
+    rules=${BASH_REMATCH[1]}
+    mv arcanum-ce.cfg verified
+    if grep -qx 'uap race mod=1' "$ce/defaults.cfg"; then
+        [ -f "$ce/ArcanumXRaces.dat" ] || exit 1
+        ln -s "$ce/ArcanumXRaces.dat" .
+    fi
+    saves="$module/Rules/$rules/SaveCE"
+    mkdir -p "$saves"
+else
+    # Legacy settings are editable and the engine parses the race switch.
+    ln -s "$ce/ArcanumXRaces.dat" .
+fi
+if [ ! -d "$saves" ]; then
+    # Verify every copy before publishing the folder. Never give the engine
+    # a path to the original saves.
     stage=$(mktemp -d "$module/import.XXXXXX")
     shopt -s nocaseglob
     # A .bak doesn't say which generation won. Leave the whole slot
@@ -50,12 +76,12 @@ if [ ! -d "$module/SaveCE" ]; then
         cmp "$file" "$stage/${file##*/}"
     done
     sync # a power cut must not leave a finished folder with unfinished files
-    mv "$stage" "$module/SaveCE"
+    mv "$stage" "$saves"
 fi
-ln -s "$module/SaveCE" modules/Arcanum/
+ln -s "$saves" modules/Arcanum/
 
 # Options persist, but the build's switches (including SaveCE) always win.
-options="$module/SaveCE/options.cfg"
+options="$saves/options.cfg"
 [ ! -f "$options" ] || cp "$options" arcanum-ce.cfg
 cat "$ce/defaults.cfg" >> arcanum-ce.cfg
 cp arcanum-ce.cfg start.cfg

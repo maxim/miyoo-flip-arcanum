@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-28
+Date: 2026-12-31
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/item.c b/src/game/item.c
-index 552ca1a569eb031e0ba1e87134d67d115437c7cd..55f7b05c553ca3e9378336425e7b1b194bebb958 100644
+index b0b487ee16ad86949cb1058100dfd570798ccd66..c0514faa70b82646016f0023b41c819896dba588 100644
 --- a/src/game/item.c
 +++ b/src/game/item.c
 @@ -2,6 +2,7 @@
@@ -53,7 +53,7 @@ index 552ca1a569eb031e0ba1e87134d67d115437c7cd..55f7b05c553ca3e9378336425e7b1b19
              } else if (!item_transfer(created, to_obj)) {
                  object_destroy(created);
                  return false;
-@@ -4367,13 +4374,178 @@ bool item_inventory_slots_has_room_for(int64_t item_obj, int64_t parent_obj, int
+@@ -4376,13 +4383,178 @@ bool item_inventory_slots_has_room_for(int64_t item_obj, int64_t parent_obj, int
      return true;
  }
  
@@ -236,7 +236,7 @@ index 552ca1a569eb031e0ba1e87134d67d115437c7cd..55f7b05c553ca3e9378336425e7b1b19
  }
  
  // 0x466510
-@@ -4403,7 +4575,8 @@ int item_check_insert(int64_t item_obj, int64_t parent_obj, int* inventory_locat
+@@ -4412,7 +4584,8 @@ int item_check_insert(int64_t item_obj, int64_t parent_obj, int* inventory_locat
          inventory_location = 0;
      } else {
          if (inventory_location == -1) {
@@ -246,7 +246,7 @@ index 552ca1a569eb031e0ba1e87134d67d115437c7cd..55f7b05c553ca3e9378336425e7b1b19
              if (inventory_location == -1) {
                  return ITEM_CANNOT_NO_ROOM;
              }
-@@ -4730,86 +4903,17 @@ bool item_insert_into_junk_pile(int64_t obj, int64_t loc)
+@@ -4739,86 +4912,17 @@ bool item_insert_into_junk_pile(int64_t obj, int64_t loc)
  // 0x4670A0
  void item_arrange_inventory(int64_t parent_obj, bool vertical)
  {
@@ -338,7 +338,7 @@ index 552ca1a569eb031e0ba1e87134d67d115437c7cd..55f7b05c553ca3e9378336425e7b1b19
  }
  
  // 0x4673B0
-@@ -4865,6 +4969,7 @@ bool item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc
+@@ -4874,6 +4978,7 @@ bool item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc
          return true;
      }
  

@@ -7,6 +7,7 @@ SETTINGS is what's switched on, and GAME a game folder in which a new game has
 been started with it. DEST gets defaults.cfg, ArcanumZFlip.dat and mods.tar.gz.
 """
 import gzip
+import hashlib
 import io
 from pathlib import Path
 import re
@@ -41,15 +42,16 @@ def pack(settings_file, game, dest):
 def pack_cache(game, target, mods):
     files = {'maps': None, 'proto': None, 'flip': None}
 
-    # The engine puts the creatures into whichever mod comes last.
-    for folder, pattern in [('maps', MODULE / 'maps/*'), ('proto', 'ce-mods/*/proto/*.pro')]:
+    # With no bundles active the last writable repository is data/.
+    creatures = 'ce-mods/*/proto/*.pro' if mods else 'data/proto/*.pro'
+    for folder, pattern in [('maps', MODULE / 'maps/*'), ('proto', creatures)]:
         # The sound sectors are module files, not generated map caches.
         paths = [p for p in game.glob(str(pattern)) if p != game / hotfixes.map_dir]
         if not paths:
             raise SystemExit(f'The engine made no {folder}')
 
         for path in paths:
-            if folder == 'proto' and path.parent.parent.name not in mods:
+            if folder == 'proto' and mods and path.parent.parent.name not in mods:
                 raise SystemExit(f'Creature in a mod that is off: {path}')
             if not path.is_file() or path.is_symlink():
                 raise SystemExit(f'Not a file: {path}')
@@ -107,6 +109,16 @@ def pack_mods(game, target, mods):
     """Only the mods that are on. The launcher unpacks them into memory."""
     with gzip.GzipFile(target, 'wb', mtime=0) as stream:
         with tarfile.open(mode='w', fileobj=stream, format=tarfile.USTAR_FORMAT) as tar:
+            # An older launcher would open the legacy saves with the preset's
+            # rules. A directory where it expects to write a file stops it.
+            defaults = target.with_name('defaults.cfg').read_bytes()
+            if defaults.startswith(b'# rules: '):
+                digest = hashlib.sha256(target.with_name('arcanum').read_bytes()).hexdigest()
+                for name, contents in [('rules.cfg', defaults), ('engine.sha256', f'{digest}  arcanum\n'.encode())]:
+                    entry = tarfile.TarInfo(f'arcanum-ce.cfg/{name}')
+                    entry.size = len(contents)
+                    tar.addfile(entry, io.BytesIO(contents))
+
             # Loose module files take precedence over the original archives.
             for name in hotfixes.files:
                 data = (game / name).read_bytes()

@@ -38,11 +38,11 @@ The game's art and text in these pictures belong to their owners and aren't cove
 
 It plays with these mods:
 
-- The [Unofficial Arcanum Patch 2.0.2](https://terra-arcanum.com/drog/uap.html) (UAP) by Drog Black Tooth, with its extra races and its unfinished "beta" places. The settings count on it, so you need it.
+- The [Unofficial Arcanum Patch 2.0.2](https://terra-arcanum.com/drog/uap.html) (UAP) by Drog Black Tooth, with its unfinished "beta" places. The extra races are optional. This port needs UAP even if you choose Original.
 - [UAP hotfixes 1.2.1](https://github.com/Dergash/arcanum-uap-hotfixes) by Dergash, plus [his later fixes](https://github.com/Dergash/arcanum-uap-hotfixes/compare/1.2.1...aafea2dc) for Murgo's dialogue in Vooriden and missing sounds in Dernholm and Caladon.
-- Two of the mods that come with Arcanum CE Combat: *main-line-fixes*, which corrects a few lines of the main quest's conversations, and *simultaneous-turns*, where enemies move all at once.
+- Optionally, the main quest dialogue corrections from Arcanum CE Combat. Earlier packages also use Combat's simultaneous turns bundle. New presets can use the same engine feature without that bundle.
 
-The main rule changes on top of the unofficial patch: Harm's initial damage roll tops out at 30, enemies move all at once, followers are smarter about healing and casting spells, and levels go up to 100. The section on settings says how to change that.
+[Choose the rules](#choose-the-rules) when you put the game together. Inferred fixes and rebalances are separate choices.
 
 ## What you need
 
@@ -69,11 +69,24 @@ Build the engine. The first time takes about 5 minutes. If you built the old Com
 ./build
 ```
 
-Add your game. The files can be anywhere:
+### Choose the rules
+
+**Continuing an earlier game?** Use the same selections you used before. If you previously ran `./package` without rule options, keep doing that. It uses `kit/settings.cfg` and the old `SaveCE`, with grenade caution off by default. The earlier combination includes extra races, quest fixes, shuffled music, a weaker Harm, follower changes, simultaneous turns and level 100.
+
+**New campaign:** pick a starting point. These are the desktop engine's [public presets](https://github.com/maxim/arcanum-ce#optional-rules) on top of UAP, which changes some rules of its own.
+
+| `--preset` | What it adds to UAP |
+|---|---|
+| `original` | Engine fixes only. |
+| `restored` | Original plus inferred fixes. So far, NPCs check the actual blast radius before throwing a grenade. They can also pass up a harmless throw near another follower. Damage and friendly fire don't change. |
+| `enhanced` | Restored plus Harm's initial roll capped at 30, more selective follower healing and casting, simultaneous NPC turns and level 100. |
+| `custom` | Start with Original and add individual choices. |
 
 ```sh
-./package ~/Downloads/setup_arcanum_*.exe ~/Downloads/UAP2.0.2.exe
+./package ~/Downloads/setup_arcanum_*.exe ~/Downloads/UAP2.0.2.exe --preset original
 ```
+
+To adjust a preset, add `--enable NAME` or `--disable NAME` for each change. For example, `--preset enhanced --disable grenade-caution` keeps the original grenade decisions. `--preset custom --enable grenade-caution --enable main-line-fixes` adds the grenade check and quest dialogue fixes without a rebalance. You can use `grenade-caution`, `harm-limit`, `follower-healing`, `follower-casting`, `simultaneous-turns`, `level-cap-100`, `extra-races`, `music-shuffle` and `main-line-fixes`.
 
 If the game is already installed, give its folder instead of the installer.
 
@@ -93,7 +106,9 @@ Now there's a folder called `card`. It has parts of your game and of the mods in
 
 The game is in the list of Ports.
 
-A newer version goes on the same way. Your saves stay, because they aren't in `card`. They're in `Roms/ports/arcflip/gamedata/modules/Arcanum/SaveCE`, if you want to back them up.
+A newer version goes on the same way. Back up `SaveCE` and `Rules` (if present) under `Roms/ports/arcflip/gamedata/modules/Arcanum/`. Neither is in `card`.
+
+Each explicit selection gets separate saves, options and shutdown checkpoints in `Rules/<choices>/SaveCE`. The folder name lists the exact enabled choices in alphabetical order, or `original` for none. The same choices reopen the same campaign, even under a different preset name. Changing choices starts fresh unless you've played that combination before. If a later preset adds rules, use `custom` with your old choices to keep playing. The flag-free package still uses the earlier `SaveCE` directly. Don't move saves between selections.
 
 ## Buttons
 
@@ -140,9 +155,7 @@ Then Options has *Subtitles* on the Sound page, which is on until you switch it 
 
 ## Settings
 
-What the Options page doesn't have is in `Roms/ports/arcflip/ce/defaults.cfg` on the card, such as the rules and mods that are on. 1 is on, 0 is off. To keep a change for the next version, make it in `kit/settings.cfg` before `./package`.
-
-Mods that are off aren't on the card at all. To turn one on, change it in `kit/settings.cfg`, then run `./package` and copy it to the card again.
+For explicit selections, change rules by building a new package and copying the whole thing. Don't edit `ce/defaults.cfg` on the card. The launcher checks that it matches the rules packed with the mods before opening any saves. For the older, flag-free setup only, `kit/settings.cfg` still supplies the defaults.
 
 ## If it doesn't start
 
@@ -150,7 +163,7 @@ Look at the end of `Roms/ports/arcflip/ce/log.txt` on the card. It's written whe
 
 ## Take it off again
 
-Delete `Roms/ports/Arcanum.sh` and the folder `Roms/ports/arcflip`. Your saves are in that folder too, so copy `SaveCE` first if you want to keep them. Nothing else on the card changes, and nothing on the Flip itself.
+Delete `Roms/ports/Arcanum.sh` and the folder `Roms/ports/arcflip`. Your saves are in that folder too, so copy `SaveCE` and `Rules` first if you want to keep them. Nothing else on the card changes, and nothing on the Flip itself.
 
 On your computer, `docker image ls arcanum-flip-build` shows what to delete with `docker image rm`.
 

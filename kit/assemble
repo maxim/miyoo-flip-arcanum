@@ -1,9 +1,15 @@
 #!/bin/bash
 # Runs inside the container of ./package. Reads /game, /uap.exe and /downloads,
 # and writes what belongs on the card to /card.
-#   assemble INSTALLER HOTFIXES    empty installer name for a game folder
+#   assemble INSTALLER HOTFIXES [RULE OPTIONS...]   empty installer name for a game folder
 set -euo pipefail
-installer=${1:-}
+installer=$1 hotfixes=$2
+shift 2
+settings=/repo/kit/settings.cfg
+if [ $# -gt 0 ]; then
+  settings=/tmp/selected.cfg
+  LD_LIBRARY_PATH=/repo/out/lib python3 -I /repo/kit/rules.py "$settings" "$@"
+fi
 port=/tmp/card/Roms/ports/arcflip
 game=$port/gamedata
 mkdir -p "$game/modules/Arcanum/movies" "$game/data/sound/music" "$game/HighRes" "$port/ce/lib" "$port/libs.aarch64"
@@ -86,19 +92,24 @@ cp /repo/out/source/* "$port/licenses/"
 # Flip, so do it here, in a second copy that shares the large files.
 echo "Preparing the maps and creatures"
 cp -al "$game" /tmp/first-start
-cp "$port/ce/ArcanumXRaces.dat" /repo/kit/settings.cfg /tmp/first-start/
-mv /tmp/first-start/settings.cfg /tmp/first-start/arcanum-ce.cfg
+# Don't play the opening movie in the disposable cache builder. The card
+# copy still has all its movies.
+mv /tmp/first-start/modules/Arcanum/movies /tmp/unused-movies
+if [ "$settings" = /repo/kit/settings.cfg ] || grep -qx 'uap race mod=1' "$settings"; then
+  cp "$port/ce/ArcanumXRaces.dat" /tmp/first-start/
+fi
+cp "$settings" /tmp/first-start/arcanum-ce.cfg
 tar -xzf /downloads/arcanum-ce-r6-beta-linux-x64.tar.gz -C /tmp/first-start --strip-components=1 arcanum-ce-r6-beta-linux-x64/ce-mods
 
 cd /tmp/first-start
-python3 -I /repo/kit/hotfixes.py . "$2"
+python3 -I /repo/kit/hotfixes.py . "$hotfixes"
 export LD_LIBRARY_PATH=/repo/out/lib ARC_FLIP_PAD=1
 export SDL_VIDEODRIVER=sdl2 SDL3SHIM_SDL2_VIDEODRIVER=x11 SDL_AUDIODRIVER=sdl2 SDL3SHIM_SDL2_AUDIODRIVER=dummy
 xvfb-run -s '-screen 0 640x480x24' /repo/out/arcanum -newgame -runframes=1 > /tmp/engine.log 2>&1 || :
 grep -q 'Harness: newgame ok' /tmp/engine.log ||
   { tail -20 /tmp/engine.log; fail "The engine didn't start a new game. These are its last messages."; }
 
-python3 -I /repo/kit/pack.py /repo/kit/settings.cfg /tmp/first-start "$port/ce"
+python3 -I /repo/kit/pack.py "$settings" /tmp/first-start "$port/ce"
 
 # ----- Everything -----
 
