@@ -1,13 +1,13 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/teleport.h b/src/game/teleport.h
-index d4ead97e6619e1a5ee231565199df6591a6c3e2e..4e31224ea188da8f714661f43cb2551bb7f69f07 100644
+index 811cea1f0c135e6b244040253c54ce712ecff010..f3c48b83d163b613ea0d0f189b95107f9920b7e6 100644
 --- a/src/game/teleport.h
 +++ b/src/game/teleport.h
-@@ -36,6 +36,7 @@ void teleport_exit(void);
- void teleport_ping(tig_timestamp_t timestamp);
+@@ -37,6 +37,7 @@ void teleport_ping(tig_timestamp_t timestamp);
+ bool teleport_has_lost_pc(void);
  bool teleport_do(TeleportData* teleport_data);
  bool teleport_is_teleporting(void);
 +bool teleport_is_pending(void); // Flip: wait to save until after arrival.

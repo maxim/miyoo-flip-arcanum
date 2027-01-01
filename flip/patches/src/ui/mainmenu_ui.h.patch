@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/mainmenu_ui.h b/src/ui/mainmenu_ui.h
-index 19141380dde7d465e24968046bcaef7f24543c63..90c16b4a6613e850449753c4965ac6ec55e6f683 100644
+index 7b53a1ba43e33d8d95fd178698c233814c870352..0a18e61a1ccefb06b1f050f4f1120295c1a298e7 100644
 --- a/src/ui/mainmenu_ui.h
 +++ b/src/ui/mainmenu_ui.h
 @@ -2,6 +2,7 @@
@@ -14,7 +14,7 @@ index 19141380dde7d465e24968046bcaef7f24543c63..90c16b4a6613e850449753c4965ac6ec
  #include "game/mes.h"
  #include "game/timeevent.h"
  #include "ui/types.h"
-@@ -151,4 +152,29 @@ void mainmenu_ui_key_shortcuts_enable(void);
+@@ -152,4 +153,29 @@ void mainmenu_ui_key_shortcuts_enable(void);
  int mainmenu_ui_key_shortcuts_disable_count_get(void);
  void mainmenu_ui_female_chars_missing_clear(void);
  

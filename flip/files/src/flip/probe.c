@@ -187,7 +187,8 @@ void flip_probe_travel(const char* text)
     int map;
     int64_t x;
     int64_t y;
-    int count = sscanf(text, "%d %" SCNd64 " %" SCNd64, &map, &x, &y);
+    char dark[6] = "";
+    int count = sscanf(text, "%d %" SCNd64 " %" SCNd64 " %5s", &map, &x, &y, dark);
 
     if (count < 1 || (count < 3 && !map_get_starting_location(map, &x, &y))) {
         tig_debug_printf("Flip: can't go to '%s'\n", text);
@@ -197,6 +198,19 @@ void flip_probe_travel(const char* text)
     teleport.obj = player_get_local_pc_obj();
     teleport.map = map;
     teleport.loc = LOCATION_MAKE(x, y);
+    if (strcmp(dark, "dark") == 0) {
+        // As most journeys do it.
+        teleport.flags = TELEPORT_FADE_OUT | TELEPORT_FADE_IN;
+        teleport.fade_in.flags = FADE_IN;
+    } else if (strcmp(dark, "power") == 0) {
+        // As spruce announces it, before the next frame can take them there.
+        mkdir("/tmp/save_poweroff.lock", 0777);
+        FILE* file = fopen("/tmp/save_poweroff.lock/pid", "w");
+        if (file) {
+            fputs("1\n", file);
+            fclose(file);
+        }
+    }
     teleport_do(&teleport);
 }
 

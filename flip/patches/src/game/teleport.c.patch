@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-26
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/teleport.c b/src/game/teleport.c
-index cd4791d939044739052ed1220223c5222cb06b21..012d729759aa9bfd9f1bbe6bb59923913b5fd6af 100644
+index 51ee770c20fc0d9b4d7ef9097c58562e742d78eb..dd358a5aa4ed9084b0b91752de7b3eac3fd72330 100644
 --- a/src/game/teleport.c
 +++ b/src/game/teleport.c
 @@ -1,5 +1,7 @@
@@ -14,7 +14,7 @@ index cd4791d939044739052ed1220223c5222cb06b21..012d729759aa9bfd9f1bbe6bb5992391
  #include <stdio.h>
  
  #include "game/ai.h"
-@@ -143,6 +145,9 @@ bool teleport_do(TeleportData* teleport_data)
+@@ -158,6 +160,9 @@ bool teleport_do(TeleportData* teleport_data)
      return true;
  }
  
@@ -24,7 +24,7 @@ index cd4791d939044739052ed1220223c5222cb06b21..012d729759aa9bfd9f1bbe6bb5992391
  // 0x4D3410
  bool teleport_is_teleporting(void)
  {
-@@ -178,6 +183,11 @@ bool teleport_process(TeleportData* teleport_data)
+@@ -193,6 +198,11 @@ bool teleport_process(TeleportData* teleport_data)
          gsound_play_sfx_on_obj(teleport_data->sound_id, 1, teleport_data->obj);
      }
  

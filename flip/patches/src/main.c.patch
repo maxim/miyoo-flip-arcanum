@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/main.c b/src/main.c
-index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef58e505150 100644
+index 602118b15229f584268c1e47a673076e26ae9161..8a2157061d4b5f7bc3fab30bf7e656d29524edea 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -13,6 +13,7 @@
@@ -14,7 +14,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
  #include "game/ai.h"
  #include "game/anim.h"
  #include "game/combat.h"
-@@ -285,6 +286,8 @@ int main(int argc, char** argv)
+@@ -287,6 +288,8 @@ int main(int argc, char** argv)
          wmap_rnd_disable();
      }
  
@@ -23,7 +23,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
      // CE: `-deterministic` / `-deterministic=SEED` pins the RNG, the GUID
      // source and the frame clock for this run, so two runs of the same save
      // can be compared byte for byte. See game/determinism.h. A harness wants
-@@ -472,6 +475,7 @@ int main(int argc, char** argv)
+@@ -474,6 +477,7 @@ int main(int argc, char** argv)
      init_info.flags |= TIG_INITIALIZE_SET_WINDOW_NAME;
      init_info.window_name = "Arcanum: Of Steamworks & Magick Obscura - Community Edition";
  
@@ -31,7 +31,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
      if (tig_init(&init_info) != TIG_OK) {
          // NOTE: Verified against original main 0x401000 - the original falls through to its final `return 0`; transcription faithful.
          return EXIT_SUCCESS;
-@@ -509,6 +513,8 @@ int main(int argc, char** argv)
+@@ -511,6 +515,8 @@ int main(int argc, char** argv)
          return EXIT_SUCCESS;
      }
  
@@ -40,7 +40,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
      tig_mouse_hide();
  
      // WorldEd's engine half is in this tree: 24 modules take `init_info->editor`
-@@ -693,7 +699,7 @@ int main(int argc, char** argv)
+@@ -695,7 +701,7 @@ int main(int argc, char** argv)
          return EXIT_SUCCESS;
      }
  
@@ -49,7 +49,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
          gmovie_play(8, GAME_MOVIE_NO_FINAL_FLIP, 0);
      }
  
-@@ -705,6 +711,7 @@ int main(int argc, char** argv)
+@@ -707,6 +713,7 @@ int main(int argc, char** argv)
          mainmenu_ui_autoload_slot_set(harness_autoload_slot);
      }
      mainmenu_ui_newgame_set(harness_newgame);
@@ -57,7 +57,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
  
      // 2026-08-21: headless savegame round-trip (SAVE-ROUNDTRIP.md in
      // arcanum-work). No-op unless `-roundtrip:` was given. Runs at the exact
-@@ -717,6 +724,7 @@ int main(int argc, char** argv)
+@@ -719,6 +726,7 @@ int main(int argc, char** argv)
          gamelib_exit();
          tig_exit();
          tig_memory_print_stats(TIG_MEMORY_STATS_PRINT_ALL_BLOCKS);
@@ -65,7 +65,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
          // NOTE: Verified against original main 0x401000 - original runs this same cleanup and returns 0; transcription faithful.
          return EXIT_SUCCESS;
      }
-@@ -735,6 +743,7 @@ int main(int argc, char** argv)
+@@ -737,6 +745,7 @@ int main(int argc, char** argv)
      tig_debug_printf("%s\n", msg);
  
      main_loop();
@@ -73,7 +73,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
  
      // CE (card O2): how many frames the run actually took.
      //
-@@ -764,6 +773,7 @@ int main(int argc, char** argv)
+@@ -766,6 +775,7 @@ int main(int argc, char** argv)
      gamelib_exit();
      tig_exit();
      tig_memory_print_stats(TIG_MEMORY_STATS_PRINT_ALL_BLOCKS);
@@ -81,15 +81,15 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
  
      return harness_exit_code;
  }
-@@ -826,6 +836,7 @@ void main_loop(void)
+@@ -843,6 +853,7 @@ void main_loop(void)
              output_profile_data = false;
          }
  
 +        flip_place_tick(false); // Flip: between frames, including the first after loading
          tig_ping();
-         gamelib_ping();
-         iso_redraw();
-@@ -977,6 +988,7 @@ void main_loop(void)
+         if (!gamelib_ping()) {
+             if (!leave_lost_world()) {
+@@ -999,6 +1010,7 @@ void main_loop(void)
                              }
                          }
                          break;
@@ -97,7 +97,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
                      case SDL_SCANCODE_F7:
                          if (!critter_is_dead(player_get_local_pc_obj())) {
                              if (wmap_ui_is_created()) {
-@@ -991,7 +1003,8 @@ void main_loop(void)
+@@ -1018,7 +1030,8 @@ void main_loop(void)
                                  intgame_mode_set(INTGAME_MODE_MAIN);
                                  intgame_mode_set(INTGAME_MODE_MAIN);
                                  mainmenu_ui_feedback_saving();
@@ -107,7 +107,7 @@ index 2d2aab65919d22297f559f6dec333da93b4e736c..8ad0428fc5ccc95e06046c4d14b7aef5
                                      mainmenu_ui_feedback_saving_completed();
                                  }
                              } else {
-@@ -1264,6 +1277,11 @@ void handle_mouse_scroll(void)
+@@ -1291,6 +1304,11 @@ void handle_mouse_scroll(void)
      int height;
      int tolerance;
  

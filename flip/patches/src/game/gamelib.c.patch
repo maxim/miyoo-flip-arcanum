@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/gamelib.c b/src/game/gamelib.c
-index 624710cde39b7239901a609c8beb3318093f9ca5..c028af5e557a8eeb18e8052ebf2f3baec634346d 100644
+index b965248b793fcc88f8c6d9e256f843b95d1c7032..d44ff898797bf134a8a9b40990e8d582be2fcbcb 100644
 --- a/src/game/gamelib.c
 +++ b/src/game/gamelib.c
 @@ -2,6 +2,7 @@
@@ -22,7 +22,7 @@ index 624710cde39b7239901a609c8beb3318093f9ca5..c028af5e557a8eeb18e8052ebf2f3bae
      difficulty_changed();
  
      // Before any module that attaches a change callback, and after
-@@ -989,7 +991,9 @@ bool gamelib_draw(void)
+@@ -998,7 +1000,9 @@ bool gamelib_draw(void)
          return false;
      }
  
@@ -32,7 +32,7 @@ index 624710cde39b7239901a609c8beb3318093f9ca5..c028af5e557a8eeb18e8052ebf2f3bae
          return false;
      }
  
-@@ -1030,6 +1034,7 @@ bool gamelib_draw(void)
+@@ -1039,6 +1043,7 @@ bool gamelib_draw(void)
      }
  
      in_draw = false;
@@ -40,7 +40,7 @@ index 624710cde39b7239901a609c8beb3318093f9ca5..c028af5e557a8eeb18e8052ebf2f3bae
  
      return ret;
  }
-@@ -1238,6 +1243,7 @@ bool gamelib_save(const char* name, const char* description)
+@@ -1247,6 +1252,7 @@ bool gamelib_save(const char* name, const char* description)
  
      duration = tig_timer_elapsed(start_time);
      tig_debug_printf("gamelib_save(): Save Complete.  Total time: %d ms.\n", duration);
@@ -48,7 +48,7 @@ index 624710cde39b7239901a609c8beb3318093f9ca5..c028af5e557a8eeb18e8052ebf2f3bae
  
      return true;
  }
-@@ -1388,6 +1394,7 @@ bool gamelib_load(const char* name)
+@@ -1397,6 +1403,7 @@ bool gamelib_load(const char* name)
  
      duration = tig_timer_elapsed(start_time);
      tig_debug_printf("gamelib_load: Load Complete.  Total time: %d ms.\n", duration);
@@ -56,7 +56,7 @@ index 624710cde39b7239901a609c8beb3318093f9ca5..c028af5e557a8eeb18e8052ebf2f3bae
  
      return true;
  }
-@@ -1995,8 +2002,10 @@ void gamelib_draw_game(GameDrawInfo* draw_info)
+@@ -2004,8 +2011,10 @@ void gamelib_draw_game(GameDrawInfo* draw_info)
          light_draw(draw_info);
          tile_draw(draw_info);
          object_hover_overlay_draw(draw_info);

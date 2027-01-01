@@ -60,6 +60,7 @@ static bool loading;
 static bool saving;
 static bool finishing_turn;
 static bool in_game;
+static bool lost;
 static enum { NO_TICKET, TICKET_READY, TICKET_RENAMED } ticket;
 static Uint64 next_checkpoint;
 
@@ -100,9 +101,14 @@ bool flip_place_before_commit(void)
     return saving || retire(USED);
 }
 
+void flip_place_lost(bool now)
+{
+    lost = now && flip_powering_off();
+}
+
 void flip_place_forget(void)
 {
-    retire(USED);
+    if (!lost) retire(USED);
     loaded_by_player = false;
     in_game = false;
     next_checkpoint = 0;
@@ -505,6 +511,8 @@ static bool finish_turn(int64_t pc, Uint64 deadline)
 
         flip_place_play_frame();
 
+        // The main loop takes them to the title.
+        if (teleport_has_lost_pc()) return false;
         if (player_get_local_pc_obj() != pc || critter_is_dead(pc)) {
             flip_place_forget();
             return false;
@@ -550,7 +558,7 @@ void flip_place_tick(bool menu)
     }
 
     bool in_time = finish_turn(pc, deadline);
-    if (!in_game) return;
+    if (!in_game || teleport_has_lost_pc()) return;
 
     // Closing the map or a window can itself start a journey or an action.
     bool safe = !teleport_is_pending() && safe_turn(pc);

@@ -19,7 +19,9 @@
 //   shop           trade with the nearest living NPC
 //   movie          play the opening movie while in the world
 //   go MAP [X Y]   takes the character there, into the middle of that tile
-//   travel ...     the same as the game does it, where nobody looks at the picture
+//   travel ...     the same as the game does it, where nobody looks at the picture.
+//                  "dark" after the tile fades out first, and in again;
+//                  with "power", the Flip begins to shut down just then
 //   journey X Y    the hero sets out for that tile, as with "Walk there" on the map
 //   send-away MAP  the first follower goes there without the hero
 //   sampler        opens a panel that shows what paint.h can do

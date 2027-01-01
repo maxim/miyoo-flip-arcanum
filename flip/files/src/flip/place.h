@@ -15,6 +15,9 @@ void flip_place_load(struct GameSaveInfo* info, bool (*load)(const char* name));
 // Only between frames, never inside an event, script or transition.
 void flip_place_tick(bool menu);
 void flip_place_forget(void);
+// The game goes back to the title because the next map couldn't be read, from `true` to
+// `false`. During a shutdown, the place kept at the last pause is then all there is.
+void flip_place_lost(bool lost);
 
 // The player has loaded one of their own saves, and doesn't come back to their place.
 void flip_place_loaded_by_player(void);
