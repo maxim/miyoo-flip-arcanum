@@ -1,5 +1,5 @@
 """Apply the dialogue and sound fixes published after UAP hotfixes CE 1.2.1,
-and correct item descriptions in the player's own copy of UAP."""
+and correct item descriptions and Thorvald's script in the player's own copy."""
 import hashlib
 from pathlib import Path
 import struct
@@ -13,10 +13,12 @@ import zlib
 module = Path('modules/Arcanum')
 map_dir = module / 'maps/Arcanum1-024-fixed'
 item_texts = Path('data/mes/item_effect.mes')
+thorvald = module / 'scr/01066ThorvaldDialogue.scr'
 # SHA-256 of what the engine should actually see, after the sector merge
-# and the corrected descriptions.
+# and our corrections.
 files = {
     item_texts: '24f09a037372898190980a5fc6fa026d916e2c51376428eb3dccfbde3f363465',
+    thorvald: 'b20508f8cf636167f7547882fcf0e3286bddd34a3eef8b449102992a444defe4',
     module / 'dlg/01270Murgo.dlg': 'b9e339b048a51da543d70d286445594d6ed58af343cb2ac7a0acaa139d8ead3a',
     map_dir / '110662517971.sec': '2955c8c8318839c1d6ca5892a703db19998e8f35974b3ab51d4a413c68b297a6',
     map_dir / '110729626835.sec': '74355a6e9313abbb071af96f7f3392de8a421c4608b480e32912913afcb3ea9d',
@@ -46,6 +48,11 @@ corrections = {
     15132: ('D:5-30 FT:5-30', 'D:5-30 FD:5-30'),  # Explosive Grenade
     15134: ('D:100-200 FT:5-20', 'D:100-200 FD:5-20'),  # Dynamite
     15209: ('D:3-15 FT:3-15', 'D:3-15 FD:3-15'),  # Molotov Cocktail
+}
+# Thorvald's script (1066) in UAP 2.0.2, and in the hotfixes 1.2.1.
+thorvald_sources = {
+    'Arcanum5.dat': '8491a47f5f99ecc1e15355d6da048b4d510d459a4539bcf24f74280deea41725',
+    'modules/Arcanum.PATCH8': '36f246698464220338819d5eb8072957d12a5c33466c98ecb3abd13fc39fe2c0',
 }
 
 
@@ -129,6 +136,47 @@ def corrected_texts(game):
     return correct(found[name])
 
 
+def goto(line):
+    # One action: its type, what its 8 operands are (3 is a number), and them.
+    return struct.pack('<i8s8i', 3, b'\3', line, *bytes(7))
+
+
+def renumber(uap, hotfix):
+    # The hotfixes put a strength check in front of Thorvald's script, for the
+    # reply that scares him into giving up his spectacles. That moved every
+    # other line down by two. But replies 299 and 858, Magnus (1871) and the
+    # script for entering a town (2709) ask for lines 17, 24, 29, 37, 39 and 41
+    # by number. So he never went home, and other lines ran instead.
+    #
+    # Keep UAP's lines where they were, with its changes to 16 and 33, which
+    # the hotfix had lost. Line 0 jumps behind the last one to the same check,
+    # and then to what line 0 did. Like that, no caller has to change.
+    size = 132  # a condition and two actions, 44 bytes each (script.h)
+    lines, check = ([data[i:i + size] for i in range(64, len(data), size)] for data in (uap, hotfix))
+    first = bytes(44) + goto(len(lines)) + bytes(44)
+    again = lines[0][:88] + goto(1)
+    result = [first, *lines[1:], *check[:2], again]
+    # The header has the number of lines, and of those there's room for (50).
+    return uap[:52] + struct.pack('<I', len(result)) + uap[56:64] + b''.join(result)
+
+
+def corrected_script(game):
+    name = str(thorvald.relative_to(module)).lower()
+    patches = [path for path in sorted(game.glob('modules/Arcanum.PATCH*')) if read_dat(path, {name: name})]
+    if not patches or patches[-1].name != 'Arcanum.PATCH8':
+        raise ValueError("Thorvald's script doesn't come from the hotfixes' Arcanum.PATCH8. Nothing was changed.")
+    copies = []
+    for source, digest in thorvald_sources.items():
+        data = read_dat(game / source, {name: name}).get(name, b'')
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"Thorvald's script in {source} isn't the expected one. Nothing was changed.")
+        copies.append(data)
+    data = renumber(*copies)
+    if hashlib.sha256(data).hexdigest() != files[thorvald]:
+        raise ValueError("Thorvald's corrected script came out wrong. Nothing was changed.")
+    return data
+
+
 def verify(path, data):
     if hashlib.sha256(data).hexdigest() != files[path]:
         raise ValueError(f'Wrong UAP hotfix: {path}. Remove its cached download and retry.')
@@ -141,18 +189,18 @@ def write(target, data):
 
 
 def assemble(game, downloads):
-    texts = corrected_texts(game)
+    made = {item_texts: corrected_texts(game), thorvald: corrected_script(game)}
     originals = sectors(game / 'modules/Arcanum.dat')
     for path in files:
-        if path == item_texts:
-            write(game / path, texts)
+        if path in made:
+            write(game / path, made[path])
             continue
         source = (downloads / path.name).read_bytes()
         data = sound_fix(originals[path], source) if path.suffix == '.sec' else source
         verify(path, data)
         write(game / path, data)
     print('Added Murgo’s dialogue and five sectors with restored sounds')
-    print(f'Corrected {len(corrections)} item descriptions')
+    print(f'Corrected {len(corrections)} item descriptions and the line numbers of Thorvald’s script')
 
 
 if __name__ == '__main__':

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -70,6 +71,69 @@ class ItemTexts(unittest.TestCase):
         self.archive('Arcanum5.dat', self.before)
         self.archive('Arcanum8.dat', self.before)
         self.refuse('Arcanum8.dat')
+
+
+class ThorvaldScript(unittest.TestCase):
+    """Needs no game: made-up lines in stand-ins for UAP's archive and the hotfixes'."""
+    name = 'scr/01066thorvalddialogue.scr'
+
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.game = Path(temp.name)
+        (self.game / 'modules').mkdir()
+        self.line = lambda number: bytes([number]) * 88 + struct.pack('<i8x8i', *bytes(9))
+        self.lines = [self.line(number) for number in range(1, 6)]
+        self.check = [self.line(number) for number in (101, 102)]
+        self.uap = self.script(self.lines)
+        self.hotfix = self.script(self.check + self.lines)
+        self.after = self.script([bytes(44) + self.goto(5) + bytes(44), *self.lines[1:],
+                                  *self.check, self.lines[0][:88] + self.goto(1)])
+        digest = {name: hashlib.sha256(data).hexdigest() for name, data in
+                  (('uap', self.uap), ('hotfix', self.hotfix), ('after', self.after))}
+        for key, pins in (('files', {**hotfixes.files, hotfixes.thorvald: digest['after']}),
+                          ('thorvald_sources', dict(zip(hotfixes.thorvald_sources, (digest['uap'], digest['hotfix']))))):
+            replace = patch.object(hotfixes, key, pins)
+            replace.start()
+            self.addCleanup(replace.stop)
+        self.archive('Arcanum5.dat', self.uap)
+        self.archive('modules/Arcanum.PATCH8', self.hotfix)
+
+    def goto(self, line):
+        return struct.pack('<i8B8i', 3, 3, *bytes(7), line, *bytes(7))
+
+    def script(self, lines):
+        return b'header'.ljust(52, b'.') + struct.pack('<3I', len(lines), 50, 7) + b''.join(lines)
+
+    def archive(self, name, data):
+        source = self.game / 'script'
+        source.write_bytes(data)
+        pack.write_dat(self.game / name, {'scr': None, self.name.replace('/', '\\'): source})
+
+    def refuse(self, message):
+        # Before anything is written, or any other fix is even looked for.
+        with patch.object(hotfixes, 'corrected_texts', return_value=b''), self.assertRaisesRegex(ValueError, message):
+            hotfixes.assemble(self.game, self.game / 'downloads')
+        self.assertFalse((self.game / 'data').exists())
+        self.assertFalse((self.game / 'modules/Arcanum').exists())
+
+    def test_keep_every_line_number_and_check_first(self):
+        self.assertEqual(hotfixes.corrected_script(self.game), self.after)
+
+    def test_refuse_other_scripts(self):
+        for name, data, known in (('Arcanum5.dat', self.hotfix, self.uap),
+                                  ('modules/Arcanum.PATCH8', self.uap, self.hotfix),
+                                  ('modules/Arcanum.PATCH8', self.after, self.hotfix)):
+            self.archive(name, data)
+            self.refuse(name)
+            self.archive(name, known)
+
+    def test_refuse_a_game_without_the_hotfixes_or_with_a_newer_copy(self):
+        self.archive('modules/Arcanum.PATCH9', self.hotfix)
+        self.refuse('PATCH8')
+        for path in self.game.glob('modules/*'):
+            path.unlink()
+        self.refuse('PATCH8')
 
 
 class Rules(unittest.TestCase):
