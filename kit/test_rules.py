@@ -11,9 +11,65 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hotfixes
 import pack
 
 KIT = Path(__file__).resolve().parent
+
+
+class ItemTexts(unittest.TestCase):
+    """Needs no game: the lines to correct, in a stand-in for UAP's archive."""
+    name = 'mes/item_effect.mes'
+
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.game = Path(temp.name)
+        before, after = (b''.join(b'{%d}{%s} // \x92\r\n' % (number, texts[i].encode())
+                                  for number, texts in hotfixes.corrections.items()) for i in (0, 1))
+        self.before, self.after = (b'{1}{Other}\r\n' + lines + b'{9}{}' for lines in (before, after))
+        pins = {**hotfixes.files, hotfixes.item_texts: hashlib.sha256(self.after).hexdigest()}
+        replace = patch.object(hotfixes, 'files', pins)
+        replace.start()
+        self.addCleanup(replace.stop)
+
+    def archive(self, name, text):
+        source = self.game / 'text'
+        source.write_bytes(text)
+        pack.write_dat(self.game / name, {'mes': None, self.name.replace('/', '\\'): source})
+
+    def refuse(self, message):
+        # Before anything is written, or any other fix is even looked for.
+        with self.assertRaisesRegex(ValueError, message):
+            hotfixes.assemble(self.game, self.game / 'downloads')
+        self.assertFalse((self.game / 'data').exists())
+        self.assertFalse((self.game / 'modules').exists())
+
+    def test_correct_only_the_listed_lines(self):
+        self.archive('arcanum4.dat', b'{6176}{}')
+        self.archive('Arcanum5.dat', self.before)
+        self.assertEqual(hotfixes.corrected_texts(self.game), self.after)
+
+    def test_refuse_other_descriptions(self):
+        gloves = b'{8205}{AC:3, '
+        self.assertEqual(self.before.count(gloves), 1)
+        for text, message in [
+            (self.before.replace(gloves, b'{8205}{RK:3, '), '8205'),
+            (self.before.replace(gloves, b'{8204}{AC:3, '), '8205'),
+            (self.before + b'\r\n{8205}{}', '8205'),
+            (self.before.replace(b'Other', b'Another'), 'English UAP'),
+            (self.after, 'English UAP'),
+        ]:
+            self.archive('Arcanum5.dat', text)
+            self.refuse(message)
+
+    def test_refuse_a_game_without_uap_or_with_a_newer_copy(self):
+        self.refuse('no item descriptions')
+        self.archive('arcanum4.dat', self.before)
+        self.refuse('arcanum4.dat')
+        self.archive('Arcanum5.dat', self.before)
+        self.archive('Arcanum8.dat', self.before)
+        self.refuse('Arcanum8.dat')
 
 
 class Rules(unittest.TestCase):

@@ -40,6 +40,7 @@ It plays with these mods:
 
 - The [Unofficial Arcanum Patch 2.0.2](https://terra-arcanum.com/drog/uap.html) (UAP) by Drog Black Tooth, with its unfinished "beta" places. The extra races are optional. This port needs UAP even if you choose Original.
 - [UAP hotfixes 1.2.1](https://github.com/Dergash/arcanum-uap-hotfixes) by Dergash, plus [his later fixes](https://github.com/Dergash/arcanum-uap-hotfixes/compare/1.2.1...aafea2dc) for Murgo's dialogue in Vooriden and missing sounds in Dernholm and Caladon.
+- Corrected descriptions of 14 items in UAP, such as the Stiletto and the Teamster Gloves. Only the text changes, in your own copy, and the items work as before.
 - Optionally, the main quest dialogue corrections from Arcanum CE Combat. Earlier packages also use Combat's simultaneous turns bundle. New presets can use the same engine feature without that bundle.
 
 [Choose the rules](#choose-the-rules) when you put the game together. Inferred fixes and rebalances are separate choices.
