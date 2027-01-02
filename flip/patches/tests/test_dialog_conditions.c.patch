@@ -3,7 +3,7 @@ Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/test_dialog_conditions.c b/tests/test_dialog_conditions.c
-index 2a08e7f2f7b687182765d6b839968cb7c24c46ff..dcbc17781a24fbccf4147d70d4825f9dc1fe08fb 100644
+index af32a0a1a9738cfd8a8fa983530af706792344d9..dde6140a4188327179d989cf23349239cd0c78c8 100644
 --- a/tests/test_dialog_conditions.c
 +++ b/tests/test_dialog_conditions.c
 @@ -220,8 +220,14 @@ bool __wrap_item_gold_transfer(int64_t from, int64_t to, int qty, int64_t gold)

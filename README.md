@@ -75,7 +75,7 @@ Build the engine. The first time takes about 5 minutes. If you built the old Com
 
 **Continuing an earlier game?** Use the same selections you used before. If you previously ran `./package` without rule options, keep doing that. It uses `kit/settings.cfg` and the old `SaveCE`, with the optional restorations off by default. The earlier combination includes extra races, quest fixes, shuffled music, a weaker Harm, follower changes, simultaneous turns and level 100.
 
-If you used an earlier preset, check the `# rules:` line in `ce/defaults.cfg` first. For `# rules: original`, use `--preset original`. Otherwise use `--preset custom` with `--enable NAME` for each name in the `+`-separated list. For example, the first Restored preset was `--preset custom --enable grenade-caution`. Choosing today's expanded Restored or Enhanced instead opens different saves.
+If you used an earlier preset, check the `# rules:` line in `ce/defaults.cfg` first. For `# rules: original`, use `--preset original`. Otherwise use `--preset custom` with `--enable NAME` for each name in the `+`-separated list. For example, the first Restored preset was `--preset custom --enable grenade-caution`. Later ones had fewer choices than today's. Choosing today's expanded Restored or Enhanced instead opens different saves.
 
 **New campaign:** pick a starting point. These are the desktop engine's [public presets](https://github.com/maxim/arcanum-ce#optional-rules) on top of UAP, which changes some rules of its own.
 
@@ -108,6 +108,9 @@ To adjust a preset, add `--enable NAME` or `--disable NAME` for each change. For
 | `loghaire-resurrection` | Remember a successful resurrection of the king in the ending. |
 | `vollinger-resurrection` | Allow Vollinger to be raised and reach his existing dialogue. |
 | `shrouded-hills-ending` | Use the game's unused narration instead of a credits page when the bridge dispute is unresolved. |
+| `willoughsby-fee` | Willoughsby's 3,000 gold for a poor treaty completes the quest even if you object to his criticism. |
+| `quest-handovers` | People take what you hand over and close the quest. Radcliffe keeps his ring, and bringing Thorvald home counts. |
+| `agreed-prices` | Hold both sides to an agreed price. **This makes a few things dearer.** Thorvald collects his fee, and Parnell no longer pays you to take his pelt, but he does sell Gar at the price you settled on. |
 
 Other choices: `harm-limit`, `follower-healing`, `follower-casting`, `simultaneous-turns`, `level-cap-100`, `extra-races`, `music-shuffle` and `main-line-fixes`.
 

@@ -3,10 +3,10 @@ Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 19bed5be1ca2f8cdfb3c9be9803c2474158e43ac..b2e17f419d88353cbb1398db1792bea80ba46409 100644
+index 46f315aab955e59247350c372815492d11afe20d..e64ee2abc1abf96157abc3ba860c62b161b048c8 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -395,6 +395,8 @@ set(SRCS
+@@ -397,6 +397,8 @@ set(SRCS
      "src/net_compat.h"
  )
  
@@ -15,7 +15,7 @@ index 19bed5be1ca2f8cdfb3c9be9803c2474158e43ac..b2e17f419d88353cbb1398db1792bea8
  # Everything except the entry point lives in a static library, so the unit tests
  # can link the game the same way the executable does. `src/main.c` is
  # deliberately not in here: it defines `main`, and nothing outside it references
-@@ -433,7 +435,10 @@ target_sources(arcanum-game PRIVATE
+@@ -435,7 +437,10 @@ target_sources(arcanum-game PRIVATE
  if(MSVC)
      target_compile_options(arcanum-game PRIVATE /W4)
  else()

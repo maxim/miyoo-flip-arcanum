@@ -3,7 +3,7 @@ Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/dialog.c b/src/game/dialog.c
-index 38b84de0e72ad685dfef063ce28dcac9274becd2..398c4eee15e3128d241afa8389b7f4202922705f 100644
+index 4be761d266eef8d2a5e49a682e965e28b0455df6..8970c196c7eef852e4fdd8f14ae80c3e5bc9027c 100644
 --- a/src/game/dialog.c
 +++ b/src/game/dialog.c
 @@ -5,6 +5,7 @@
@@ -14,7 +14,7 @@ index 38b84de0e72ad685dfef063ce28dcac9274becd2..398c4eee15e3128d241afa8389b7f420
  #include "game/ai.h"
  #include "game/anim.h"
  #include "game/area.h"
-@@ -2337,6 +2338,7 @@ bool dialog_perform_actions(DialogState* a1, char* a2, int a3)
+@@ -2341,6 +2342,7 @@ bool dialog_perform_actions(DialogState* a1, char* a2, int a3)
                      if (parent_obj != a1->pc_obj) {
                          item_remove(item_obj);
                          item_drop_at_loc(item_obj, obj_field_int64_get(a1->pc_obj, OBJ_F_LOCATION));
@@ -22,7 +22,7 @@ index 38b84de0e72ad685dfef063ce28dcac9274becd2..398c4eee15e3128d241afa8389b7f420
                      }
                  }
              } else {
-@@ -2484,6 +2486,7 @@ bool dialog_perform_actions(DialogState* a1, char* a2, int a3)
+@@ -2488,6 +2490,7 @@ bool dialog_perform_actions(DialogState* a1, char* a2, int a3)
              stat_base_set(a1->pc_obj,
                  STAT_FATE_POINTS,
                  stat_base_get(a1->pc_obj, STAT_FATE_POINTS) + 1);
@@ -30,7 +30,7 @@ index 38b84de0e72ad685dfef063ce28dcac9274becd2..398c4eee15e3128d241afa8389b7f420
              break;
          case DIALOG_ACTION_SU:
              dialog_copy_npc_order_ok_msg(a1->npc_obj, a1->pc_obj, a1->reply, &(a1->speech_id));
-@@ -4919,7 +4922,7 @@ void dialog_buy_newspaper(int newspaper, int a2, int a3, DialogState* state)
+@@ -4974,7 +4977,7 @@ void dialog_buy_newspaper(int newspaper, int a2, int a3, DialogState* state)
  
      loc = obj_field_int64_get(state->pc_obj, OBJ_F_LOCATION);
      obj = newspaper_create(newspaper, loc);
@@ -39,7 +39,7 @@ index 38b84de0e72ad685dfef063ce28dcac9274becd2..398c4eee15e3128d241afa8389b7f420
  
      // NPC: "It is completed."
      dialog_copy_npc_class_specific_msg(state->reply, state, 15000);
-@@ -4936,3 +4939,40 @@ void dialog_buy_newspaper(int newspaper, int a2, int a3, DialogState* state)
+@@ -4991,3 +4994,40 @@ void dialog_buy_newspaper(int newspaper, int a2, int a3, DialogState* state)
  
      state->actions[0] = NULL;
  }

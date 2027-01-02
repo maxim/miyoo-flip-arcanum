@@ -214,24 +214,33 @@ printf x >> "$saves/played"
         previous_args = [arg for rule in previous.split('+') for arg in ('--enable', rule)]
         self.select('--preset', 'custom', *previous_args)
         self.play()
+        # The next one just fits in a folder's name. Today's is too long.
+        latest = '+'.join(sorted(previous.split('+') + [
+            'interrupted-casts', 'launcher-blast', 'mcpherson-reply', 'thorvald-question',
+            'panarii-greeting', 'willoughsby-reward', 'loghaire-resurrection',
+            'vollinger-resurrection', 'shrouded-hills-ending']))
+        latest_args = [arg for rule in latest.split('+') for arg in ('--enable', rule)]
+        self.select('--preset', 'custom', *latest_args)
+        self.play()
         restored = self.select('--preset', 'restored')
-        added = ['interrupted-casts', 'launcher-blast', 'mcpherson-reply', 'thorvald-question',
-                 'panarii-greeting', 'willoughsby-reward', 'loghaire-resurrection',
-                 'vollinger-resurrection', 'shrouded-hills-ending']
-        names = '+'.join(sorted(previous.split('+') + added))
+        names = '+'.join(sorted(latest.split('+') + ['willoughsby-fee', 'quest-handovers', 'agreed-prices']))
         self.assertEqual(restored[0], '# rules: ' + names)
+        folder = '@' + hashlib.sha256(names.encode()).hexdigest()
         for key in ('grenade caution', 'single turn start', 'spell effect owner',
                     'thorvald spectacles', 'thrown weapon target', 'interrupted casts end',
                     'grenade launcher blast', 'mcpherson reply', 'thorvald question',
                     'panarii greeting', 'willoughsby reward', 'loghaire resurrection',
-                    'vollinger resurrection', 'shrouded hills ending'):
+                    'vollinger resurrection', 'shrouded hills ending', 'willoughsby fee',
+                    'quest handovers', 'agreed prices'):
             self.assertIn(f'{key}=1', restored)
             self.assertNotIn(f'{key}=1', legacy.splitlines())
         self.play()
-        self.select('--preset', 'custom', *previous_args)
-        self.play()
+        for args in (previous_args, latest_args):
+            self.select('--preset', 'custom', *args)
+            self.play()
         self.assertEqual((self.module / 'Rules' / previous / 'SaveCE/played').read_text(), 'xx')
-        self.assertEqual((self.module / 'Rules' / names / 'SaveCE/played').read_text(), 'x')
+        self.assertEqual((self.module / 'Rules' / latest / 'SaveCE/played').read_text(), 'xx')
+        self.assertEqual((self.module / 'Rules' / folder / 'SaveCE/played').read_text(), 'x')
         self.select('--preset', 'custom', '--enable', 'grenade-caution')
         self.play()
         self.assertEqual((self.module / 'Rules/grenade-caution/SaveCE/played').read_text(), 'xx')
