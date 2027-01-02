@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2027-01-01
+Date: 2027-01-02
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/tests_main.c b/tests/tests_main.c
-index 40b8bb4e4ad673d83dde344f0e80a06ba91a47fd..325ac2f055b8e1aaf7597e1a845fc90de5bf5597 100644
+index c1622fedb9ba4020bb060bfafee847128bcee9c0..c10b8e924f394ab490902c328b4e9ec7916ba820 100644
 --- a/tests/tests_main.c
 +++ b/tests/tests_main.c
 @@ -85,7 +85,9 @@ void test_debug_suite(void);
@@ -16,7 +16,7 @@ index 40b8bb4e4ad673d83dde344f0e80a06ba91a47fd..325ac2f055b8e1aaf7597e1a845fc90d
  void test_video_suite(void);
  void test_quantity_prompt_suite(void);
  void test_item_ui_suite(void);
-@@ -230,7 +232,9 @@ int main(void)
+@@ -231,7 +233,9 @@ int main(void)
      test_draw_suite();
      test_kb_suite();
      test_window_suite();

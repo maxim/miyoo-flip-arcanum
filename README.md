@@ -111,6 +111,7 @@ To adjust a preset, add `--enable NAME` or `--disable NAME` for each change. For
 | `willoughsby-fee` | Willoughsby's 3,000 gold for a poor treaty completes the quest even if you object to his criticism. |
 | `quest-handovers` | People take what you hand over and close the quest. Radcliffe keeps his ring, and bringing Thorvald home counts. |
 | `agreed-prices` | Hold both sides to an agreed price. **This makes a few things dearer.** Thorvald collects his fee, and Parnell no longer pays you to take his pelt, but he does sell Gar at the price you settled on. |
+| `armor-class-once` | Magic that changes armor class counts once, not twice. **Protection gets weaker, yours and your enemies'.** The Sword of Defense gives the 15 it promises instead of 30, and Shield of Protection 10 instead of 20. |
 
 Other choices: `harm-limit`, `follower-healing`, `follower-casting`, `simultaneous-turns`, `level-cap-100`, `extra-races`, `music-shuffle` and `main-line-fixes`.
 

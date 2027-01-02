@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-02
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/object.c b/src/game/object.c
-index 92859727caed280dcd061657b9a00bc65f3bec5d..f4c037f94b9ed6be4781a4ad9c951f7b4656a9c2 100644
+index 3e6908bc20e20f5c0e4a5db89a3521fdc0c677f7..181668fa4d2d10e4d444de3dd686397635c738e9 100644
 --- a/src/game/object.c
 +++ b/src/game/object.c
 @@ -3,6 +3,7 @@
@@ -135,7 +135,7 @@ index 92859727caed280dcd061657b9a00bc65f3bec5d..f4c037f94b9ed6be4781a4ad9c951f7b
  // Draws the hover highlight that ends up *beneath* the objects.
  //
  // `gamelib` calls it between `tile_draw` and `object_draw`, so it is painted
-@@ -1984,7 +2092,12 @@ bool object_at_screen_pos(int x, int y, int64_t* obj_ptr, unsigned int flags)
+@@ -1992,7 +2100,12 @@ bool object_at_screen_pos(int x, int y, int64_t* obj_ptr, unsigned int flags)
                                  continue;
                              }
  

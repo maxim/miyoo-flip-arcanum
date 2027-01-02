@@ -214,7 +214,7 @@ printf x >> "$saves/played"
         previous_args = [arg for rule in previous.split('+') for arg in ('--enable', rule)]
         self.select('--preset', 'custom', *previous_args)
         self.play()
-        # The next one just fits in a folder's name. Today's is too long.
+        # The next one just fits in a folder's name.
         latest = '+'.join(sorted(previous.split('+') + [
             'interrupted-casts', 'launcher-blast', 'mcpherson-reply', 'thorvald-question',
             'panarii-greeting', 'willoughsby-reward', 'loghaire-resurrection',
@@ -222,24 +222,30 @@ printf x >> "$saves/played"
         latest_args = [arg for rule in latest.split('+') for arg in ('--enable', rule)]
         self.select('--preset', 'custom', *latest_args)
         self.play()
+        # Longer lists, like the one after it and today's, go by their hash.
+        hashed = '+'.join(sorted(latest.split('+') + ['willoughsby-fee', 'quest-handovers', 'agreed-prices']))
+        hashed_args = [arg for rule in hashed.split('+') for arg in ('--enable', rule)]
+        self.select('--preset', 'custom', *hashed_args)
+        self.play()
         restored = self.select('--preset', 'restored')
-        names = '+'.join(sorted(latest.split('+') + ['willoughsby-fee', 'quest-handovers', 'agreed-prices']))
+        names = '+'.join(sorted(hashed.split('+') + ['armor-class-once']))
         self.assertEqual(restored[0], '# rules: ' + names)
-        folder = '@' + hashlib.sha256(names.encode()).hexdigest()
+        hashed_folder, folder = ('@' + hashlib.sha256(s.encode()).hexdigest() for s in (hashed, names))
         for key in ('grenade caution', 'single turn start', 'spell effect owner',
                     'thorvald spectacles', 'thrown weapon target', 'interrupted casts end',
                     'grenade launcher blast', 'mcpherson reply', 'thorvald question',
                     'panarii greeting', 'willoughsby reward', 'loghaire resurrection',
                     'vollinger resurrection', 'shrouded hills ending', 'willoughsby fee',
-                    'quest handovers', 'agreed prices'):
+                    'quest handovers', 'agreed prices', 'armor class once'):
             self.assertIn(f'{key}=1', restored)
             self.assertNotIn(f'{key}=1', legacy.splitlines())
         self.play()
-        for args in (previous_args, latest_args):
+        for args in (previous_args, latest_args, hashed_args):
             self.select('--preset', 'custom', *args)
             self.play()
         self.assertEqual((self.module / 'Rules' / previous / 'SaveCE/played').read_text(), 'xx')
         self.assertEqual((self.module / 'Rules' / latest / 'SaveCE/played').read_text(), 'xx')
+        self.assertEqual((self.module / 'Rules' / hashed_folder / 'SaveCE/played').read_text(), 'xx')
         self.assertEqual((self.module / 'Rules' / folder / 'SaveCE/played').read_text(), 'x')
         self.select('--preset', 'custom', '--enable', 'grenade-caution')
         self.play()
