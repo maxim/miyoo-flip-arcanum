@@ -1,12 +1,12 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-02
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/ai.c b/src/game/ai.c
-index 6ee34b34252524c053a4616a9294e1ebbe9ecccd..8f2cfe387ac4d0260d362ed7b4f82cfe7d8d3375 100644
+index f4b83b1619213279e6401e6b6cddb7ffbb9366fd..2cafda3ade4e4fc72d4257a0af45ba4d953efdd7 100644
 --- a/src/game/ai.c
 +++ b/src/game/ai.c
-@@ -205,7 +205,6 @@ static bool ai_choose_magictech_judged(Ai* ai);
+@@ -207,7 +207,6 @@ static bool ai_choose_magictech_judged(Ai* ai);
  static int64_t ai_judgement_centred_target(Ai* ai, ObjectList* critters, int radius);
  static void ai_tactics_note_if_disabled(int64_t caster_obj, int64_t target_obj, int spell);
  static int ai_desperation_key(void);
@@ -14,7 +14,7 @@ index 6ee34b34252524c053a4616a9294e1ebbe9ecccd..8f2cfe387ac4d0260d362ed7b4f82cfe
  static int ai_perception_distance(int value);
  static int ai_line_of_sound_cost(int64_t source_obj, int64_t target_obj);
  static bool ai_check_decoy(int64_t source_obj, int64_t target_obj);
-@@ -5436,14 +5435,22 @@ int ai_check_upset_attacking(int64_t source_obj, int64_t target_obj, int64_t lea
+@@ -5513,14 +5512,22 @@ int ai_check_upset_attacking(int64_t source_obj, int64_t target_obj, int64_t lea
  // 0x4ADE00
  int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_obj_ptr)
  {
@@ -40,7 +40,7 @@ index 6ee34b34252524c053a4616a9294e1ebbe9ecccd..8f2cfe387ac4d0260d362ed7b4f82cfe
      int idx;
      int64_t new_loc;
      int rot;
-@@ -5455,7 +5462,6 @@ int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_
+@@ -5532,7 +5539,6 @@ int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_
          *block_obj_ptr = OBJ_HANDLE_NULL;
      }
  
@@ -48,7 +48,7 @@ index 6ee34b34252524c053a4616a9294e1ebbe9ecccd..8f2cfe387ac4d0260d362ed7b4f82cfe
      if (source_loc == target_loc) {
          return 0;
      }
-@@ -5466,8 +5472,6 @@ int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_
+@@ -5543,8 +5549,6 @@ int ai_line_of_fire_cost(int64_t source_obj, int64_t target_loc, int64_t* block_
      }
  
      flags = OBJ_TRAVERSAL_IGNORE_CRITTERS | OBJ_TRAVERSAL_PROJECTILE;
