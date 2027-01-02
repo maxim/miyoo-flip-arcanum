@@ -31,6 +31,8 @@
 #include "flip/view.h"
 #include "flip/walk.h"
 #include "game/ai.h"
+#include "game/anim.h"
+#include "game/anim_private.h"
 #include "game/area.h"
 #include "game/bless.h"
 #include "game/combat.h"
@@ -795,8 +797,8 @@ static void answer(char* line)
         }
     } else if ((text = after_word(line, "slow")) != NULL) {
         set_slowness(text);
-    } else if (after_word(line, "slides") != NULL) {
-        slide_ui_start(SLIDE_UI_TYPE_CREDITS);
+    } else if ((text = after_word(line, "slides")) != NULL) {
+        slide_ui_start(strcmp(text, "ending") == 0 ? SLIDE_UI_TYPE_END_GAME : SLIDE_UI_TYPE_CREDITS);
     }
 }
 
@@ -805,6 +807,23 @@ static void be_slow(void)
     if (slow_ms > 0 && !flip_probe_clock_enabled()) {
         SDL_Delay((Uint32)(hitch_ms > 0 && frames % HITCH_EVERY == 0 ? hitch_ms : slow_ms));
     }
+}
+
+// The animation can finish before the test gets its next frame.
+void flip_probe_quick_save(void)
+{
+    AnimID id;
+
+    if (pipe_fd < 0) {
+        return;
+    }
+
+    const char* goal = "idle";
+    if (anim_is_busy(player_get_local_pc_obj(), &id)
+        && id.slot_num >= 0 && id.slot_num < ANIM_RUN_INFO_COUNT) {
+        goal = anim_goal_names[anim_run_info[id.slot_num].goals[0].type];
+    }
+    tig_debug_printf("Flip: quick save during %s\n", goal);
 }
 
 int flip_probe_fd(void)

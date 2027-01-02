@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/magictech.c b/src/game/magictech.c
-index 55de9b4477b5bf6d8f745de815d8eb6419475b3e..a4883e208943eedc8e5364a9914a28a2cffd2589 100644
+index 86f48dbf9b14ed48801986ac49b8b457e746bb14..313f87f05b89fbc4b2a05479b9d1ce9728989f59 100644
 --- a/src/game/magictech.c
 +++ b/src/game/magictech.c
 @@ -1,3 +1,4 @@
@@ -11,7 +11,7 @@ index 55de9b4477b5bf6d8f745de815d8eb6419475b3e..a4883e208943eedc8e5364a9914a28a2
  #include "game/magictech.h"
  
  #include <stdio.h>
-@@ -3093,6 +3094,7 @@ void MTComponentDamage_ProcFunc(void)
+@@ -3139,6 +3140,7 @@ void MTComponentDamage_ProcFunc(void)
      }
  
      combat_context_init(magictech_cur_run_info->parent_obj.obj, magictech_cur_target_ctx.target_obj, &combat);

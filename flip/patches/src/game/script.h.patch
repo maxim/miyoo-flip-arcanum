@@ -1,13 +1,13 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/script.h b/src/game/script.h
-index 152e9ddf80b9e6f00d7687744ad0c8df15d26bd3..8e0759cfd26973290dd6be2c2645881f0b273e67 100644
+index 62a53de32b2fbd0cd0a6740e2718b6bf384759b7..868b148ca3001d3c92c453fca622f336d20e3116 100644
 --- a/src/game/script.h
 +++ b/src/game/script.h
-@@ -393,6 +393,16 @@ bool script_file_load_code(TigFile* stream, ScriptFile* script_file);
- bool script_flags(Script* scr, ScriptFlags* flags_ptr);
+@@ -396,6 +396,16 @@ bool script_is_willoughsby_report(int script_id);
+ bool script_entry_get(Script* scr, unsigned int index, ScriptCondition* entry);
  void script_play_explosion_fx(int64_t obj);
  
 +// Flip: for story.c. What a script does with a thing it names by its number.

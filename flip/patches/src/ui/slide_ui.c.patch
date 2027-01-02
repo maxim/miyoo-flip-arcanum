@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/ui/slide_ui.c b/src/ui/slide_ui.c
-index 21ee5ff57210eca6df3b35277dac8174fe155272..f8312d9acfd48eb60d7bc97ce2f8727b9d7bc8c7 100644
+index b1a98b4dba6655a7c0982112e537582836b7ae77..606118d3df40013ed088904c111d585d9e745686 100644
 --- a/src/ui/slide_ui.c
 +++ b/src/ui/slide_ui.c
 @@ -2,6 +2,7 @@
@@ -11,10 +11,10 @@ index 21ee5ff57210eca6df3b35277dac8174fe155272..f8312d9acfd48eb60d7bc97ce2f8727b
  #include <stdio.h>
  
 +#include "flip/flip.h" // Flip:
+ #include "game/campaign_fixes.h"
  #include "game/gamelib.h"
  #include "game/gfade.h"
- #include "game/gsound.h"
-@@ -260,6 +261,8 @@ bool slide_ui_do_slide(tig_window_handle_t window_handle, int slide)
+@@ -265,6 +266,8 @@ bool slide_ui_do_slide(tig_window_handle_t window_handle, int slide)
              // voiceover (which is typically longer than 3 seconds).
              tig_timer_now(&start);
  
@@ -23,7 +23,7 @@ index 21ee5ff57210eca6df3b35277dac8174fe155272..f8312d9acfd48eb60d7bc97ce2f8727b
              stop = false;
              do {
                  elapsed = tig_timer_elapsed(start);
-@@ -267,6 +270,12 @@ bool slide_ui_do_slide(tig_window_handle_t window_handle, int slide)
+@@ -272,6 +275,12 @@ bool slide_ui_do_slide(tig_window_handle_t window_handle, int slide)
                  // Pump events.
                  tig_ping();
  
@@ -36,7 +36,7 @@ index 21ee5ff57210eca6df3b35277dac8174fe155272..f8312d9acfd48eb60d7bc97ce2f8727b
                  // Process input.
                  while (tig_message_dequeue(&msg) == TIG_OK) {
                      if (msg.type == TIG_MESSAGE_KEYBOARD) {
-@@ -294,6 +303,8 @@ bool slide_ui_do_slide(tig_window_handle_t window_handle, int slide)
+@@ -299,6 +308,8 @@ bool slide_ui_do_slide(tig_window_handle_t window_handle, int slide)
                  }
              } while ((speech_handle != TIG_SOUND_HANDLE_INVALID && tig_sound_is_playing(speech_handle)) || elapsed < 3000);
  

@@ -1,12 +1,12 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-27
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/test_dialog_conditions.c b/tests/test_dialog_conditions.c
-index 8456a1b88748000a5f818e36b5c1a101ab679f67..6aa04e41cc365ad5ece8c31af072bb7fc0499579 100644
+index 2a08e7f2f7b687182765d6b839968cb7c24c46ff..dcbc17781a24fbccf4147d70d4825f9dc1fe08fb 100644
 --- a/tests/test_dialog_conditions.c
 +++ b/tests/test_dialog_conditions.c
-@@ -217,8 +217,14 @@ bool __wrap_item_gold_transfer(int64_t from, int64_t to, int qty, int64_t gold)
+@@ -220,8 +220,14 @@ bool __wrap_item_gold_transfer(int64_t from, int64_t to, int qty, int64_t gold)
  }
  
  void __real_object_destroy(int64_t obj);

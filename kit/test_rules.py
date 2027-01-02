@@ -1,4 +1,5 @@
 """Run on Linux after ./prepare. Exercise the actual launcher with a stand-in for the game."""
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -31,7 +32,10 @@ class Rules(unittest.TestCase):
         registry = (self.card / 'engine/src/game/feature_list.h').read_text()
         features = re.findall(r'^FEATURE\(\w+, "([^"]+)", false\)', registry, re.M)
         report = '\n'.join(f'{key}\tdefault-off' for key in features)
-        self.probe.write_text(f"#!/bin/sh\necho '{report}'\n")
+        self.probe.write_text(f'''#!/bin/sh
+echo '{report}'
+if [ "$2" = -capabilities ]; then echo 'capability pending-cast-ownership'; fi
+''')
         self.probe.chmod(0o700)
         port = self.card / 'ports/arcflip'
         self.ce = port / 'ce'
@@ -86,14 +90,27 @@ printf x >> "$saves/played"
         # the engine must not expand that campaign or move its checkpoint.
         self.select('--preset', 'custom', '--enable', 'grenade-caution')
         self.play()
+        previous = 'grenade-caution+single-turn-start+spell-effects+thorvald-spectacles+throwing-daggers'
+        previous_args = [arg for rule in previous.split('+') for arg in ('--enable', rule)]
+        self.select('--preset', 'custom', *previous_args)
+        self.play()
         restored = self.select('--preset', 'restored')
-        names = 'grenade-caution+single-turn-start+spell-effects+thorvald-spectacles+throwing-daggers'
+        added = ['interrupted-casts', 'launcher-blast', 'mcpherson-reply', 'thorvald-question',
+                 'panarii-greeting', 'willoughsby-reward', 'loghaire-resurrection',
+                 'vollinger-resurrection', 'shrouded-hills-ending']
+        names = '+'.join(sorted(previous.split('+') + added))
         self.assertEqual(restored[0], '# rules: ' + names)
         for key in ('grenade caution', 'single turn start', 'spell effect owner',
-                    'thorvald spectacles', 'thrown weapon target'):
+                    'thorvald spectacles', 'thrown weapon target', 'interrupted casts end',
+                    'grenade launcher blast', 'mcpherson reply', 'thorvald question',
+                    'panarii greeting', 'willoughsby reward', 'loghaire resurrection',
+                    'vollinger resurrection', 'shrouded hills ending'):
             self.assertIn(f'{key}=1', restored)
             self.assertNotIn(f'{key}=1', legacy.splitlines())
         self.play()
+        self.select('--preset', 'custom', *previous_args)
+        self.play()
+        self.assertEqual((self.module / 'Rules' / previous / 'SaveCE/played').read_text(), 'xx')
         self.assertEqual((self.module / 'Rules' / names / 'SaveCE/played').read_text(), 'x')
         self.select('--preset', 'custom', '--enable', 'grenade-caution')
         self.play()
@@ -113,9 +130,28 @@ printf x >> "$saves/played"
         self.assertEqual((self.module / 'SaveCE/played').read_text(), 'xx')
 
     def test_shutdown_path_fits_even_with_all_choices(self):
-        self.select('--preset', 'enhanced', '--enable', 'music-shuffle',
-                    '--enable', 'extra-races', '--enable', 'main-line-fixes')
+        defaults = self.select('--preset', 'enhanced', '--enable', 'music-shuffle',
+                               '--enable', 'extra-races', '--enable', 'main-line-fixes')
         self.play()
+        key = defaults[0].removeprefix('# rules: ')
+        folder = '@' + hashlib.sha256(key.encode()).hexdigest()
+        self.assertEqual((self.module / 'Rules' / folder / 'SaveCE/played').read_text(), 'x')
+
+    def test_long_selections_keep_the_full_header_and_separate_saves(self):
+        # Two different selections can agree through the last character FAT
+        # can store. Test the boundary even if the current presets are short.
+        self.select('--preset', 'original')
+        body = self.defaults.read_text().split('\n', 1)[1]
+        first = 'a' * 255
+        for key in (first, first + '+b', first + '+c', first + '+b'):
+            self.defaults.write_text(f'# rules: {key}\n' + body)
+            self.bundle()
+            self.play()
+            self.assertEqual(self.defaults.read_text().splitlines()[0], '# rules: ' + key)
+        for key, count in [(first, 1), (first + '+b', 2), (first + '+c', 1)]:
+            folder = key if key == first else '@' + hashlib.sha256(key.encode()).hexdigest()
+            played = self.module / 'Rules' / folder / 'SaveCE/played'
+            self.assertEqual(played.read_text(), 'x' * count)
 
     def test_legacy_race_archive_is_always_available(self):
         for setting in ('uap race mod = 1', 'uap race mod=0'):
@@ -131,6 +167,15 @@ printf x >> "$saves/played"
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Run ./build', result.stderr)
         self.assertFalse(self.defaults.exists())
+
+    def test_interrupted_casts_need_more_than_the_old_switch(self):
+        self.probe.write_text(self.probe.read_text().replace('pending-cast-ownership', 'older'))
+        result = subprocess.run([sys.executable, '-I', self.selector, self.defaults, '--enable', 'interrupted-casts'],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Run ./build', result.stderr)
+        self.assertFalse(self.defaults.exists())
+        self.select('--preset', 'original')
 
     def test_refuse_incomplete_copy(self):
         self.select('--enable', 'extra-races')

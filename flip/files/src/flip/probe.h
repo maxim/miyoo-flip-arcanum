@@ -63,7 +63,7 @@
 //   slow MS [HITCH]
 //                  every frame takes this much longer from now on, as on the Flip, and
 //                  one in forty takes HITCH. "slow 0" ends that
-//   slides         runs the credits
+//   slides [ending]  runs the credits or the campaign's ending scripts
 //   fate [POINTS]  opens the window for spending fate points, with this many of them
 //   vanish         what the question how many is about isn't there any more
 //   purse N        the one who is met has this much gold
@@ -128,6 +128,9 @@ void flip_probe_answer(void);
 
 // "MAP X Y": takes the character there, once the engine gets to it.
 void flip_probe_travel(const char* text);
+
+// The hero's action when a quick save begins.
+void flip_probe_quick_save(void);
 
 // For the fast test clock: the ask pipe fd to poll while idle.
 int flip_probe_fd(void);

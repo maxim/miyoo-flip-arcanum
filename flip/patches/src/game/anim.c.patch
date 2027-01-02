@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/anim.c b/src/game/anim.c
-index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b5011d18d79 100644
+index 5ee4a39d87674d6aa0a75391dfc8b41d54582186..2c6160efd5817e967eef69c240b5f9b9c97cd77b 100644
 --- a/src/game/anim.c
 +++ b/src/game/anim.c
 @@ -3,6 +3,8 @@
@@ -15,7 +15,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
  #include "game/ai.h"
  #include "game/animfx.h"
  #include "game/combat_observer.h"
-@@ -3986,7 +3988,7 @@ bool anim_timeevent_process(TimeEvent* timeevent)
+@@ -4002,7 +4004,7 @@ bool anim_timeevent_process(TimeEvent* timeevent)
          if (delay != ANIM_DELAY_NONE) {
              err = true;
              if (delay == ANIM_DELAY_PAUSE_TIME) {
@@ -24,7 +24,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
                  break;
              }
  
-@@ -4054,6 +4056,8 @@ bool anim_schedule_next_ping(AnimRunInfo* run_info, DateTime* a2, int delay)
+@@ -4070,6 +4072,8 @@ bool anim_schedule_next_ping(AnimRunInfo* run_info, DateTime* a2, int delay)
      TimeEvent timeevent;
      DateTime datetime;
  
@@ -33,7 +33,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
      datetime_from_milliseconds(&datetime, delay);
      datetime.milliseconds *= 8;
  
-@@ -4062,6 +4066,10 @@ bool anim_schedule_next_ping(AnimRunInfo* run_info, DateTime* a2, int delay)
+@@ -4078,6 +4082,10 @@ bool anim_schedule_next_ping(AnimRunInfo* run_info, DateTime* a2, int delay)
      timeevent.params[1].integer_value = run_info->id.unique_id;
      timeevent.params[2].integer_value = 1111;
  
@@ -44,7 +44,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
      if (anim_catch_up) {
          return timeevent_add_delay_base_at(&timeevent, &datetime, a2, &(run_info->next_ping_time));
      } else {
-@@ -4887,7 +4895,9 @@ bool anim_finish_move(AnimRunInfo* run_info)
+@@ -4903,7 +4911,9 @@ bool anim_finish_move(AnimRunInfo* run_info)
          return false;
      }
  
@@ -55,7 +55,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
  
      if (run_info->current_goal > 0) {
          run_info->goals[run_info->current_goal - 1].params[AGDATA_SCRATCH_VAL4].data = run_info->cur_stack_data->params[AGDATA_SCRATCH_VAL4].data;
-@@ -5086,6 +5096,14 @@ bool anim_target_traversal_is_blocked(int64_t a1, int64_t a2, int64_t a3, int a4
+@@ -5102,6 +5112,14 @@ bool anim_target_traversal_is_blocked(int64_t a1, int64_t a2, int64_t a3, int a4
      return v2;
  }
  
@@ -70,7 +70,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
  // 0x425930
  bool anim_create_wander_path(AnimRunInfo* run_info)
  {
-@@ -5398,6 +5416,25 @@ int anim_straight_path_length_to_tile(int64_t a1, int64_t a2)
+@@ -5414,6 +5432,25 @@ int anim_straight_path_length_to_tile(int64_t a1, int64_t a2)
      return path.max;
  }
  
@@ -96,7 +96,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
  // 0x4262D0
  void anim_create_path_max_length(int64_t a1, const char* msg, int value)
  {
-@@ -5943,7 +5980,8 @@ bool anim_next_step_blocked(AnimRunInfo* run_info)
+@@ -5959,7 +5996,8 @@ bool anim_next_step_blocked(AnimRunInfo* run_info)
          return false;
      }
  
@@ -106,7 +106,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
          && anim_check_next_step(run_info,
          obj,
          obj_field_int64_get(obj, OBJ_F_LOCATION));
-@@ -8426,7 +8464,9 @@ bool anim_pickup_item(int64_t source_obj, int64_t target_obj)
+@@ -8445,7 +8483,9 @@ bool anim_pickup_item(int64_t source_obj, int64_t target_obj)
  
      if (!tig_net_is_active()
          || tig_net_is_host()) {
@@ -117,7 +117,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
      }
  
      return true;
-@@ -11155,6 +11195,7 @@ bool AGbeginAnimMove(AnimRunInfo* run_info)
+@@ -11174,6 +11214,7 @@ bool AGbeginAnimMove(AnimRunInfo* run_info)
          return false;
      }
  
@@ -125,7 +125,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
      if ((run_info->flags & 0x20) != 0) {
          run_info->flags |= 0x10;
          return true;
-@@ -12145,6 +12186,8 @@ bool get_always_run(int64_t obj)
+@@ -12164,6 +12205,8 @@ bool get_always_run(int64_t obj)
      int client_id;
      bool always_run;
  
@@ -134,7 +134,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
      if (tig_net_is_active()) {
          client_id = multiplayer_find_slot_from_obj(obj);
          if (client_id != -1) {
-@@ -12301,7 +12344,8 @@ bool AGupdateAnimMove(AnimRunInfo* run_info)
+@@ -12320,7 +12363,8 @@ bool AGupdateAnimMove(AnimRunInfo* run_info)
          if (anim == TIG_ART_ANIM_WALK || anim == TIG_ART_ANIM_RUN) {
              if (tig_art_anim_data(art_id, &art_anim_data) == TIG_OK) {
                  frame = tig_art_id_frame_get(art_id);
@@ -144,7 +144,7 @@ index 1b0269797e3c12692bc18a3f681ca11e3caa7361..6cc4500c5f20b209439cb91592da3b50
                      sound_id = sfx_critter_sound(obj, CRITTER_SOUND_FOOTSTEPS);
                      gsound_play_sfx_on_obj(sound_id, 1, obj);
                  }
-@@ -12440,7 +12484,8 @@ bool AGupdateAnimMove(AnimRunInfo* run_info)
+@@ -12459,7 +12503,8 @@ bool AGupdateAnimMove(AnimRunInfo* run_info)
                  }
              }
  

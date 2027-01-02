@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 77d89f24b579695c7effde0a84caac1d2564b8c0..47a8361cc5bf513ff1624cb52fe71d1c77b8d515 100644
+index 5020a646e35d16781b8503b3fbf2aa6fd675c8b3..a35919fd068a1a1ac9822aa2faa70fd84a0c9d6c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -109,6 +109,7 @@ add_executable(arcanum-tests
@@ -24,7 +24,7 @@ index 77d89f24b579695c7effde0a84caac1d2564b8c0..47a8361cc5bf513ff1624cb52fe71d1c
      "test_pending.c"
      "test_save_bounds.c"
      "test_ai_memo.c"
-@@ -763,6 +766,7 @@ add_dependencies(arcanum-tests arcanum-dialog-test-obj)
+@@ -764,6 +767,7 @@ add_dependencies(arcanum-tests arcanum-dialog-test-obj)
  # (2026-10-30), for its second ask on a likely-to-fail estimate.
  set(AI_TEST_STATICS
      ai_standpoints_process
@@ -32,7 +32,7 @@ index 77d89f24b579695c7effde0a84caac1d2564b8c0..47a8361cc5bf513ff1624cb52fe71d1c
      ai_desperate_now
      ai_desperation_rolled
      ai_check_use_spell
-@@ -860,6 +864,7 @@ add_dependencies(arcanum-tests arcanum-combat-test-obj)
+@@ -861,6 +865,7 @@ add_dependencies(arcanum-tests arcanum-combat-test-obj)
  
  set(MAGICTECH_TEST_STATICS
      magictech_summons_record
@@ -40,7 +40,7 @@ index 77d89f24b579695c7effde0a84caac1d2564b8c0..47a8361cc5bf513ff1624cb52fe71d1c
      # Card HW1: a full pool refuses rather than quitting.
      magictech_id_new_lock
  )
-@@ -1237,8 +1242,6 @@ add_custom_target(arcanum-tc-test-obj DEPENDS "${TC_TEST_OBJ}")
+@@ -1238,8 +1243,6 @@ add_custom_target(arcanum-tc-test-obj DEPENDS "${TC_TEST_OBJ}")
  target_link_libraries(arcanum-tests PRIVATE "${TC_TEST_OBJ}")
  add_dependencies(arcanum-tests arcanum-tc-test-obj)
  
@@ -49,7 +49,7 @@ index 77d89f24b579695c7effde0a84caac1d2564b8c0..47a8361cc5bf513ff1624cb52fe71d1c
  # `reputation.c` and `rumor.c`: the tables test_out_of_range_lines.c points at
  # a buffer it owns, so a shipped line's out-of-range index (QA1) is pinned
  # without the case itself overrunning. `area.c`'s flags likewise, for
-@@ -1314,6 +1317,7 @@ add_test(NAME arcanum-script-tests COMMAND arcanum-script-tests)
+@@ -1315,6 +1318,7 @@ add_test(NAME arcanum-script-tests COMMAND arcanum-script-tests)
  # Inject I/O faults at the real save transaction's boundaries. The wrappers
  # forward unchanged outside test_save_slot's explicitly armed fault windows.
  target_link_options(arcanum-tests PRIVATE
@@ -57,7 +57,7 @@ index 77d89f24b579695c7effde0a84caac1d2564b8c0..47a8361cc5bf513ff1624cb52fe71d1c
      "$<$<PLATFORM_ID:Linux>:-Wl,--wrap=syncfs>"
      "$<$<PLATFORM_ID:Linux>:-Wl,--wrap=fsync>"
      "$<$<PLATFORM_ID:Linux>:-Wl,--wrap=tig_file_exists>"
-@@ -1380,6 +1384,7 @@ target_link_options(arcanum-tests PRIVATE
+@@ -1382,6 +1386,7 @@ target_link_options(arcanum-tests PRIVATE
      "-Wl,--wrap=ui_talk_to"
      "-Wl,--wrap=tig_art_exists"
      "-Wl,--wrap=map_is_valid"

@@ -80,7 +80,7 @@ If you used an earlier preset, check the `# rules:` line in `ce/defaults.cfg` fi
 | `--preset` | What it adds to UAP |
 |---|---|
 | `original` | Engine fixes only. |
-| `restored` | Original plus grenade caution, wielded dagger targeting, spell effects on the right character, a single turn start after skipped turns and Thorvald's missing handover. |
+| `restored` | Original plus the combat, dialogue, resurrection and ending repairs below. |
 | `enhanced` | Restored plus Harm's initial roll capped at 30, more selective follower healing and casting, simultaneous NPC turns and level 100. |
 | `custom` | Start with Original and add individual choices. |
 
@@ -97,6 +97,15 @@ To adjust a preset, add `--enable NAME` or `--disable NAME` for each change. For
 | `spell-effects` | Check whose effect is being shown or removed, even when two people have the same spell on them. |
 | `single-turn-start` | When everyone left in the round skips, don't start the next actor twice. This can otherwise repeat decisions, not grant a second playable turn. |
 | `thorvald-spectacles` | When Thorvald surrenders to a strong character of low Intelligence, he gives up the spectacles as promised. |
+| `interrupted-casts` | Healers can try again after an interruption. A canceled cast can't charge a later spell twice. |
+| `launcher-blast` | In turns the Grenade Launcher's shot pays for its own explosion, so it can still explode at low AP. |
+| `mcpherson-reply` | Offer the missing rude reply to McPherson. It costs 10 reaction. |
+| `thorvald-question` | Ask Thorvald about reaching the Wheel Clan when it's marked but he hasn't explained how. |
+| `panarii-greeting` | Continue the low-Intelligence introduction to the Panarii acolyte. |
+| `willoughsby-reward` | Finish training without a second negotiation payout if a potion wears off mid-conversation. |
+| `loghaire-resurrection` | Remember a successful resurrection of the king in the ending. |
+| `vollinger-resurrection` | Allow Vollinger to be raised and reach his existing dialogue. |
+| `shrouded-hills-ending` | Use the game's unused narration instead of a credits page when the bridge dispute is unresolved. |
 
 Other choices: `harm-limit`, `follower-healing`, `follower-casting`, `simultaneous-turns`, `level-cap-100`, `extra-races`, `music-shuffle` and `main-line-fixes`.
 
@@ -120,7 +129,7 @@ The game is in the list of Ports.
 
 A newer version goes on the same way. Back up `SaveCE` and `Rules` (if present) under `Roms/ports/arcflip/gamedata/modules/Arcanum/`. Neither is in `card`.
 
-Each explicit selection gets separate saves, options and shutdown checkpoints in `Rules/<choices>/SaveCE`. The folder name lists the exact enabled choices in alphabetical order, or `original` for none. The same choices reopen the same campaign, even under a different preset name. Changing choices starts fresh unless you've played that combination before. If a later preset adds rules, use `custom` with your old choices to keep playing. The flag-free package still uses the earlier `SaveCE` directly. Don't move saves between selections.
+Each explicit selection gets separate saves, options and shutdown checkpoints in `Rules/<choices>/SaveCE`. The folder name lists the exact enabled choices in alphabetical order, or `original` for none. Lists longer than 255 characters use `@` followed by the SHA-256 of the full list instead. The package prints the path. For updates, always use the names in `ce/defaults.cfg`. The same choices reopen the same campaign, even under a different preset name. Changing choices starts fresh unless you've played that combination before. If a later preset adds rules, use `custom` with your old choices to keep playing. The flag-free package still uses the earlier `SaveCE` directly. Don't move saves between selections.
 
 ## Buttons
 

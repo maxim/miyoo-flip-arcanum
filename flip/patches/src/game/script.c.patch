@@ -1,9 +1,9 @@
 From: Max Chernyak <hello@max.engineer>
-Date: 2026-12-31
+Date: 2027-01-01
 Subject: Changes for the Miyoo Flip
 
 diff --git a/src/game/script.c b/src/game/script.c
-index bfb21fca68fc26455982e13ce0cc4935b9aa4d23..bdb00daf2b026924fa9e9b23dca2430097bb15c7 100644
+index c1ea8d098c376663c01fe3985ef61e37ebdf525e..23f9ea4b7281634a283eef6be590b27a32aa352d 100644
 --- a/src/game/script.c
 +++ b/src/game/script.c
 @@ -2,6 +2,7 @@
@@ -14,7 +14,7 @@ index bfb21fca68fc26455982e13ce0cc4935b9aa4d23..bdb00daf2b026924fa9e9b23dca24300
  #include "game/ai.h"
  #include "game/anim.h"
  #include "game/animfx.h"
-@@ -2542,7 +2543,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
+@@ -2541,7 +2542,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
              // critter became an item - the hopbot and spider-bot `_talk`
              // scripts - and handle 0 resolves to object pool slot 0.
              if (obj_type_is_item(obj_type) && parent_obj != OBJ_HANDLE_NULL) {
@@ -23,7 +23,7 @@ index bfb21fca68fc26455982e13ce0cc4935b9aa4d23..bdb00daf2b026924fa9e9b23dca24300
              }
          }
  
-@@ -2822,7 +2823,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
+@@ -2821,7 +2822,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
          int64_t new_obj;
          mp_object_create(proto, loc, &new_obj);
          if (obj_type_is_item(obj_field_int32_get(new_obj, OBJ_F_TYPE))) {
@@ -32,7 +32,7 @@ index bfb21fca68fc26455982e13ce0cc4935b9aa4d23..bdb00daf2b026924fa9e9b23dca24300
          }
          return NEXT;
      }
-@@ -3344,6 +3345,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
+@@ -3343,6 +3344,7 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
          if (obj_field_int32_get(obj, OBJ_F_TYPE) == OBJ_TYPE_PC) {
              int fate_points = stat_base_get(obj, STAT_FATE_POINTS);
              stat_base_set(obj, STAT_FATE_POINTS, fate_points + 1);
@@ -40,7 +40,7 @@ index bfb21fca68fc26455982e13ce0cc4935b9aa4d23..bdb00daf2b026924fa9e9b23dca24300
          }
          return NEXT;
      }
-@@ -4427,3 +4429,58 @@ void script_play_explosion_fx(int64_t obj)
+@@ -4517,3 +4519,58 @@ void script_play_explosion_fx(int64_t obj)
  {
      script_fx_play(obj, 55);
  }

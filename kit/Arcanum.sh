@@ -41,6 +41,14 @@ if [[ -d arcanum-ce.cfg || $first = '# rules: '* ]]; then
         exit 1
     fi
     rules=${BASH_REMATCH[1]}
+    # Preserve every name that fits on FAT. Longer selections use the
+    # entire list, not a truncated prefix; @ cannot occur in a rule name.
+    fat_name_limit=255
+    if (( ${#rules} > fat_name_limit )); then
+        digest=$(printf '%s' "$rules" | sha256sum)
+        [[ $digest =~ ^([a-f0-9]{64})[[:space:]] ]] || exit 1
+        rules="@${BASH_REMATCH[1]}"
+    fi
     mv arcanum-ce.cfg verified
     if grep -qx 'uap race mod=1' "$ce/defaults.cfg"; then
         [ -f "$ce/ArcanumXRaces.dat" ] || exit 1

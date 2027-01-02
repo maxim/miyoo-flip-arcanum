@@ -8,6 +8,7 @@
 #include "flip/notice.h"
 #include "flip/page.h"
 #include "flip/pointer.h"
+#include "flip/probe.h"
 #include "flip/since.h"
 #include "game/area.h"
 #include "game/critter.h"
@@ -276,6 +277,7 @@ bool flip_quick_save_run(SDL_Scancode key)
 {
     const QuickSave* save = key == FLIP_KEY_QUICK_SAVE ? next_quick_save() : &(quick_saves[0]);
 
+    flip_probe_quick_save();
     if (gamelib_save(save->slot, save->label)) {
         return true;
     }
